@@ -1,3 +1,28 @@
+# Dashboard month browsing and everyday forms — v5.77.0
+
+final result: passed
+
+## Result
+
+The approved dashboard now has visible month arrows, a native month picker, and a return-to-current-month action. Historical views retain the same visual structure and show recorded month-end cash, money in/out, the last four entries in that month, and its bills. History links open the selected Ledger date range or Bills month. Historical views do not present current daily allowances as past budgets. Existing daily/weekly calculation behavior is preserved.
+
+Add Entry places manual category selection beside Amount, with custom categories and protection against automatic guesses overriding a manual choice. Details keeps account, date, pending status, splitting and recurrence. Ledger editing uses a labelled, aligned grid and closes the row menu when opened. Bills have compact rows, short dates, a visible Mark paid action, and a menu for paid-bill reversal, optional cash logging, editing and deletion.
+
+Accounts overview quick entry opens with focus on Close rather than an input. Amount and description are together, with the Add action in a separate footer fitted to VisualViewport height and offset. The form body scrolls independently. Close, Escape, Back and saving release focus handling and viewport listeners. Frequent templates no longer call an undefined helper or force the keyboard open.
+
+## Evidence and verification
+
+- All 14 Node regression suites pass, including new month selection, leap/year boundaries, recorded cash-flow and historical bill-status checks. Existing banking, daily allowance, pending purchase, backup, recurring entry and account-isolation checks pass.
+- Browser workflows pass: month picker/arrows/reset, $6,320 November month-end balance, $2,500 in/$1,180 out, month-scoped Ledger/Bills, preserved financial data, manual/custom categories, transfer/split layouts, edit/save/Undo/cancel, paid/deduct/reverse bill actions, quick-entry pending/transfer saves, no initial input focus, browser Back, modal cleanup, and 320×480 Save visibility.
+- 1,368 layout states pass: 28 themes × four skins × two phone widths × six views, plus 200% text checks on Gengar/Bears/Light and desktop checks. Screenshots were reviewed for dashboard/history, entry/editing, Bills and quick entry. Large-text category/type controls and month navigation were adjusted after visual inspection.
+- Software keyboard space was simulated using VisualViewport height/offset; Add stayed inside the visible area. This does not replace physical Android/iOS keyboard testing.
+- A fresh v5.77.0 service-worker cache was tested offline: month browsing, manually categorized entry, accounts quick entry, and saved balances/transactions survive reload. Frequent quick-entry templates fill and save without errors or automatic input focus.
+- JavaScript syntax, release metadata and whitespace checks pass. Version, changelog, version.txt and service-worker cache agree on v5.77.0.
+
+Browser scripts, state data and before/after captures are in `/workspace/setup-audit/flow-5770/`; `matrix.json` records the full layout run. The selected Cloud app remains on port 8850 for an optional preview.
+
+---
+
 # Daily allowance, manual bank matching, and compact entry — v5.76.0
 
 final result: passed

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../docs/app.js'), 'utf8');
 const ctx = vm.createContext({});
-for (const name of ['billOccurrenceDate','billOccurrenceAmount','billDaysUntil','dashboardBalanceHistory','homeSpendingView','dashboardLimitStats','dashboardUpcomingBills','billDueDay','shiftMonthKey','weeklySpendingSummary']) {
+for (const name of ['bankMatchDate','dashboardMonthContext','dashboardMonthCashflow','dashboardMonthBills','billOccurrenceDate','billOccurrenceAmount','billDaysUntil','dashboardBalanceHistory','homeSpendingView','dashboardLimitStats','dashboardUpcomingBills','billDueDay','shiftMonthKey','weeklySpendingSummary']) {
   const start = source.indexOf(`function ${name}(`);
   assert(start >= 0, name);
   vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), ctx);
@@ -68,3 +68,15 @@ for(const asOf of ['2026-03-09','2026-11-02','2027-01-02','2028-03-02']) {
 assert(ctx.dashboardBalanceHistory([],0,'2028-03-02').some(p=>p.date==='2028-02-29'));
 assert.equal(ctx.dashboardBalanceHistory([],0,'2027-01-02')[0].date,'2026-12-27');
 console.log('Seven-day balance checks passed: daily chronology, opening cash, bill/refund/transfer effects, future exclusion, empty/flat/negative accounts, numeric strings, invalid values, non-mutating history, DST and leap/year boundaries.');
+
+for(const [month,end] of [['2026-11','2026-11-30'],['2026-12','2026-12-31'],['2028-02','2028-02-29'],['2027-02','2027-02-28']]) {
+ const period=ctx.dashboardMonthContext(month,'2029-01-02');assert.equal(period.end,end);assert.equal(period.asOf,end);assert(period.past);
+}
+for(const invalid of ['2029-02','2026-13','bad','1899-12','2026-1','']) assert.equal(ctx.dashboardMonthContext(invalid,'2028-03-02').month,'2028-03');
+assert.equal(ctx.dashboardMonthContext('2028-03','2028-03-02').asOf,'2028-03-02');
+const monthTxns=[{date:'2026-11-02',type:'income',amount:'2500'},{date:'2026-11-03',type:'expense',amount:1000,_billTxnId:'rent'},{date:'2026-11-18',type:'expense',amount:120},{date:'2026-11-30',type:'expense',amount:60},{date:'2026-12-01',type:'expense',amount:80},{date:'2026-11-31',type:'expense',amount:999},{date:'2026-11-04',type:'expense',amount:Infinity}];
+const monthBefore=JSON.stringify(monthTxns);
+assert.equal(JSON.stringify(ctx.dashboardMonthCashflow(monthTxns,'2026-11')),JSON.stringify({income:2500,expense:1180,net:1320}));assert.equal(JSON.stringify(monthTxns),monthBefore);
+assert.equal(ctx.dashboardMonthCashflow([{date:'2026-11-04',type:'expense',amount:10,_xfer:1},{date:'2026-11-04',type:'income',amount:5,category:'Adjustment'}],'2026-11').net,-5,'cash movement includes transfers and adjustments');
+const billBefore=JSON.stringify(bills);const monthBills=ctx.dashboardMonthBills(bills,'2026-11');assert(monthBills.find(b=>b.name==='Paid now').paid);assert(!monthBills.find(b=>b.name==='Prepaid').paid);assert(monthBills.find(b=>b.name==='Legacy paid').paid);assert.equal(JSON.stringify(bills),billBefore);
+console.log('Dashboard month checks passed: valid selections, leap/year boundaries, recorded cash flow, month-scoped paid bills, and non-mutating history.');

@@ -15,12 +15,12 @@ function element(dataset = {}) {
     dataset, value: '', style: {}, textContent: '', handlers: {},
     classList: { add() {}, remove() {}, toggle() {} },
     addEventListener(name, fn) { this.handlers[name] = fn; },
-    focus() {}, remove() {},
+    focus() {}, blur() {}, remove() {}, setAttribute() {},
   };
 }
 
 async function saveEntry(type, category, description = '') {
-  const nodes = Object.fromEntries(['amount', 'desc', 'submit', 'cat-field', 'from-label', 'pending-row', 'pending']
+  const nodes = Object.fromEntries(['amount', 'desc', 'submit', 'cat-field', 'from-label', 'pending-row', 'pending', 'error', 'close']
     .map(id => ['#fas-' + id, element()]));
   nodes['#fas-amount'].value = '100';
   nodes['#fas-desc'].value = description;
@@ -29,13 +29,16 @@ async function saveEntry(type, category, description = '') {
   const overlay = element();
   overlay.querySelectorAll = selector => selector === '.fas-type-btn' ? types
     : selector === '.fas-cat-chip' ? categories : [];
-  overlay.querySelector = selector => nodes[selector] || null;
+  overlay.style.setProperty=()=>{};
+  overlay.querySelector = selector => selector==='#fast-add-sheet' ? overlay : nodes[selector] || null;
   const txns = [];
   const context = vm.createContext({
     document: { getElementById: () => null, createElement: () => overlay, body: { appendChild() {} } },
     state: { accounts: [{ id: 'main', name: 'Checking' }] }, currentAccountId: 'main',
     getCategoriesByUsage: () => categories.map(c => c.dataset.cat),
     getCommonTemplates: () => [], today: () => '2026-10-02', _escHtml: s => s,
+    window:{innerHeight:844,addEventListener(){},removeEventListener(){}},
+    requestAnimationFrame(){},cancelAnimationFrame(){},manageModalFocus:()=>()=>{},
     setTimeout() {}, _debounce: fn => fn, history: { pushState() {}, back() {} },
     _postTxnToAccount: (id, t) => txns.push(t), appendAccountTransactions:(id, entries)=>txns.push(...entries), autoUpdateWeeklyPlan: async () => {},
     isExcludedFromSpend: () => false, haptic() {}, showPayday() {}, showRobbery() {},

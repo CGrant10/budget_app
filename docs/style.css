@@ -9699,3 +9699,102 @@ body.light .bills-page input[type="date"] { color-scheme: light; }
 .overview-balance-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .overview-balance-action { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: .75rem; font-weight: 600; }
 .overview-balance-action .overview-icon { width: 14px; height: 14px; flex-basis: 14px; }
+
+/* Month browsing uses the same dashboard for live and recorded balances. */
+.overview-month-nav { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; gap: 4px 8px; margin: 10px 0 16px; }
+.overview-month-nav label { min-width: 0; }
+.overview-month-nav input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: .85rem; text-align: center; color-scheme: dark light; }
+.overview-month-arrow, .overview-month-current { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--accent); font: inherit; cursor: pointer; }
+.overview-month-arrow:disabled { opacity: .35; cursor: default; }
+#dash-month-prev.overview-month-arrow .overview-icon { transform: rotate(180deg); }
+.overview-month-current { grid-column: 1 / -1; justify-self: center; font-size: .75rem; }
+.overview-month-cash { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 20px; padding: 18px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.overview-month-cash > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.overview-month-cash span, .overview-month-cash p { color: var(--muted); font-size: .75rem; }
+.overview-month-cash strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.overview-month-cash p { grid-column: 1 / -1; margin: 4px 0 0; line-height: 1.5; }
+
+/* Everyday entry: amount and category are both immediately editable. */
+.entry-money-grid { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 12px; align-items: start; }
+#app.daily-ui .entry-money-grid .form-row { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; min-width: 0; }
+#app.daily-ui .entry-money-grid .form-label { width: auto; margin: 0; }
+#app.daily-ui .entry-money-grid .form-input { width: 100%; min-width: 0; min-height: 52px; margin: 0; box-sizing: border-box; }
+.entry-money-grid .amount-wrap { width: 100%; min-width: 0; }
+.entry-money-grid:has(#add-cat-row[style*="display: none"]) { grid-template-columns: minmax(0,1fr); }
+.entry-money-grid .form-status:empty { display: none; }
+
+/* A single labelled grid replaces the old fixed-width editing controls. */
+.ledger-inline-edit { container-type: inline-size; padding: 14px 0 4px; }
+.ie-heading { margin: 0 0 12px; color: var(--text); font-size: .9rem; font-weight: 650; }
+.ie-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 12px; }
+.ie-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: var(--muted); font-size: .78rem; }
+.ie-field-wide { grid-column: 1 / -1; }
+#app .ie-grid .form-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 46px; height: auto; margin: 0; padding: 10px; font-size: .9rem; }
+.ie-exclude-label { min-height: 44px; line-height: 1.5; }
+.ie-btns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.ie-btns button { min-width: 0; min-height: 44px; margin: 0; font: inherit; font-size: .85rem; }
+@container (max-width: 17rem) { .ie-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* Compact bills keep 44px actions while removing a separate payment row. */
+#app.daily-ui .bills-page .bill-card { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 8px; padding: 10px 0 !important; margin: 0 !important; border-radius: 0; }
+#app.daily-ui .bills-page .bill-card-main { flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.bills-page .bill-card-info { flex: 1; min-width: 80px; }
+.bills-page .bill-card-right { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; text-align: left; margin-left: 16px; }
+#app.daily-ui .bills-page .bill-card-actions { align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 0; margin: 0; }
+.bills-page .bill-card-actions > .bill-paid-btn { min-height: 44px; padding: 8px; white-space: nowrap; font-size: .75rem; }
+.bills-page .row-actions { position: relative; }
+.bills-page .row-actions[open] { z-index: 5; }
+.bills-page .row-actions > div { position: absolute; right: 0; top: 44px; z-index: 5; width: 150px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px #0003; }
+.bills-page .row-actions > div button { width: 100%; margin: 0; }
+.bills-page .bill-deduct-note, .bills-page .bill-edit-form { grid-column: 1 / -1; }
+.bills-page .bill-deduct-note { margin: 0 0 0 16px; padding: 0; font-size: .7rem; }
+
+/* Quick entry keeps its action above software keyboards, with a scrollable body. */
+.fast-add-overlay { inset: auto 0 auto; top: var(--fas-viewport-top,0px); height: var(--fas-viewport-height,100dvh); }
+.fast-add-sheet { display: flex; flex-direction: column; max-height: calc(var(--fas-viewport-height,100dvh) - 12px); padding: 0; overflow: hidden; }
+.fas-grabber { flex-shrink: 0; margin-bottom: 0; background: var(--border); }
+.fas-header { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; padding: 0 14px 0 18px; }
+.fas-header h2 { margin: 0; font-size: .95rem; font-weight: 650; }
+.fas-header button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 1.6rem; cursor: pointer; }
+.fas-body { min-height: 0; padding: 2px 18px 4px; overflow-y: auto; overscroll-behavior: contain; }
+.fas-footer { flex-shrink: 0; padding: 8px 18px calc(12px + env(safe-area-inset-bottom,0px)); border-top: 1px solid var(--border); background: var(--surface); }
+.fas-footer .form-status { margin: 0 0 6px; color: var(--danger); font-size: .8rem; }
+.fas-footer .form-status:empty { display: none; }
+.fas-footer .fas-submit-btn { margin: 0; min-height: 48px; }
+.fas-type-btn, .fas-acct-chip, .fas-cat-chip { min-height: 44px; }
+.fas-body .fas-desc-input { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; }
+#app.daily-ui .bills-page .bill-card-main { display: grid; grid-template-columns: 8px minmax(0,1fr) auto; gap: 6px; }
+.bills-page .bill-card-info { min-width: 0; }
+.bills-page .bill-card-name { font-size: .85rem; line-height: 1.35; }
+.bills-page .bill-card-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin: 0; }
+.bills-page .bill-card-amt { font-size: .9rem; white-space: nowrap; }
+.bills-page .bill-card-right .bill-badge.upcoming { display: none; }
+#app.daily-ui .entry-money-grid select.form-input { min-height: 52px !important; }
+/* At large text sizes, give each field and bill its own readable line. */
+.entry-form, .bills-page { container-type: inline-size; }
+@container (max-width: 17rem) {
+  .entry-money-grid { grid-template-columns: minmax(0,1fr); }
+  .entry-type-segments { display: grid; grid-template-columns: minmax(0,1fr); }
+  #app.daily-ui .bills-page .bill-card { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  #app.daily-ui .bills-page .bill-card-main { grid-template-columns: 8px minmax(0,1fr); }
+  .bills-page .bill-card-right { grid-column: 2; align-items: flex-start; }
+  #app.daily-ui .bills-page .bill-card-actions { justify-content: flex-end; }
+  .bills-page .bill-card-actions .row-actions { margin-left: 0; }
+  .bills-page .bills-sum3 { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .bills-page .bsum-blk { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; text-align: left; }
+  .bills-page .bsum-k { font-size: .75rem; }
+  .bills-page .bsum-v { white-space: nowrap; font-size: .95rem; }
+}
+.overview-page, .fast-add-sheet { container-type: inline-size; }
+.fas-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.fas-header button { flex-shrink: 0; }
+@container (max-width: 17rem) {
+  .overview-month-nav > label { grid-column: 1 / -1; grid-row: 1; }
+  #dash-month-prev.overview-month-arrow { grid-column: 1; grid-row: 2; }
+  #dash-month-next.overview-month-arrow { grid-column: 3; grid-row: 2; }
+  .overview-month-current { grid-column: 2; grid-row: 2; }
+  .fas-type-row { flex-wrap: wrap; }
+  .fas-type-btn { flex: 1 1 100%; }
+}
+.overview-month-nav input, .ie-date { color-scheme: dark; }
+body.light .overview-month-nav input, body.light .ie-date { color-scheme: light; }

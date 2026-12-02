@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.76.0';
+const VERSION = '5.77.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -128,7 +128,7 @@ async function _loadChangelog() {
 }
 
 const CHANGELOG_FALLBACK = [
-  { version: VERSION, date: '2026-07-30', changes: [
+  { version: VERSION, date: '2026-12-02', changes: [
     "See the full release notes on the About screen.",
   ]},
 ];
@@ -3055,45 +3055,75 @@ function dashboardTransactionIcon(transaction) {
   return 'arrow-up-right';
 }
 
+function dashboardMonthContext(month, asOf = today()) {
+  const current = asOf.slice(0,7);
+  const selected = /^\d{4}-\d{2}$/.test(month || '') && bankMatchDate(month+'-01') && month >= '1900-01' && month <= current ? month : current;
+  const end = new Date(selected+'-01T12:00:00Z'); end.setUTCMonth(end.getUTCMonth()+1,0);
+  return {month:selected, current, past:selected<current, start:selected+'-01', end:end.toISOString().slice(0,10),
+    asOf:selected<current ? end.toISOString().slice(0,10) : asOf};
+}
+
+function dashboardMonthCashflow(transactions, month) {
+  let income=0, expense=0;
+  for(const t of transactions || []) {
+    const amount=Number(t.amount);
+    if(!bankMatchDate(t.date) || !t.date.startsWith(month) || !Number.isFinite(amount) || amount<0)continue;
+    if(t.type==='income')income+=amount;
+    if(t.type==='expense')expense+=amount;
+  }
+  return {income:+income.toFixed(2),expense:+expense.toFixed(2),net:+(income-expense).toFixed(2)};
+}
+
+function dashboardMonthBills(bills, month) {
+  return (bills || []).flatMap((bill,index)=>{
+    const date=billOccurrenceDate(bill,month), amount=billOccurrenceAmount(bill,month);
+    if(!date || !Number.isFinite(amount) || amount<0)return [];
+    const paid=(Array.isArray(bill.paidMonths)?bill.paidMonths:bill.paidMonth?[bill.paidMonth]:[]).includes(month);
+    return [{index,name:bill.name || 'Bill',date,amount,paid,days:0}];
+  }).sort((a,b)=>Number(a.paid)-Number(b.paid)||a.date.localeCompare(b.date)||a.index-b.index);
+}
+
 function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
+  const period=dashboardMonthContext(dashMonth);
   const stats = dashboardLimitStats(inputs);
-  const bills = dashboardUpcomingBills(state.bills);
+  const cashflow=period.past ? dashboardMonthCashflow(state.transactions,period.month) : null;
+  const bills = period.past ? dashboardMonthBills(state.bills,period.month) : dashboardUpcomingBills(state.bills);
   const overdue = bills.filter(b => b.days < 0).length;
   const recent = (state.transactions || []).map((t,index) => ({...t,index}))
-    .filter(t => t.date && t.date <= today() && ['income','expense'].includes(t.type))
+    .filter(t => t.date && t.date <= period.asOf && (!period.past || t.date.startsWith(period.month)) && ['income','expense'].includes(t.type))
     .sort((a,b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0) || b.index - a.index).slice(0,4);
   const shortDate = value => new Date(value + 'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
-  const date = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
-  const history = dashboardBalanceHistory(state.transactions, state.startingBalance);
+  const history = dashboardBalanceHistory(state.transactions, state.startingBalance,period.asOf);
   const icon = name => `<span class="overview-icon overview-icon-${name}" aria-hidden="true"></span>`;
   const arrow = icon('arrow-right'), add = icon('plus');
   return `<div class="dawg-page overview-page${activeSkin() ? ' sk-page' : ''}">
     ${gettingStartedHtml()}${backupBannerHtml()}
-    <header class="overview-heading"><div class="overview-identity"><img class="overview-mark" src="${mascotSrc()}" alt=""><div><h1>Today, at a glance</h1><p>${date}</p></div></div><button type="button" class="overview-privacy dash-privacy-btn" id="dash-privacy-btn" aria-label="Toggle balance privacy" aria-pressed="${_amountsHidden()}">${_eyeIconSvg(_amountsHidden())}</button></header>
+    <header class="overview-heading"><div class="overview-identity"><img class="overview-mark" src="${mascotSrc()}" alt=""><div><h1>${period.past ? 'Month in review' : 'Today, at a glance'}</h1></div></div><button type="button" class="overview-privacy dash-privacy-btn" id="dash-privacy-btn" aria-label="Toggle balance privacy" aria-pressed="${_amountsHidden()}">${_eyeIconSvg(_amountsHidden())}</button></header>
+    <nav class="overview-month-nav" aria-label="Dashboard month"><button type="button" id="dash-month-prev" class="overview-month-arrow" aria-label="Previous month"${period.month <= '1900-01' ? ' disabled' : ''}>${arrow}</button><label><span class="sr-only">Dashboard month</span><input type="month" id="dash-month-select" value="${period.month}" min="1900-01" max="${period.current}" aria-label="Dashboard month"></label><button type="button" id="dash-month-next" class="overview-month-arrow" aria-label="Next month"${!period.past ? ' disabled' : ''}>${arrow}</button>${period.past ? '<button type="button" class="overview-month-current" id="dash-month-current">Back to this month</button>' : ''}</nav>
     <section class="overview-balance" aria-label="Account balance and seven-day history">
-      <button type="button" class="overview-balance-main overview-balance-match" id="overview-match-bank" aria-label="Match this account balance with your bank"><span class="overview-balance-label"><span class="overview-eyebrow">${state.transactions.some(isPendingPurchase) ? 'Available balance' : 'Account balance'}</span><span class="overview-balance-action">Match bank ${arrow}</span></span><strong class="overview-balance-amount comparison-value${balance < 0 ? ' is-negative' : ''}">${fmt(balance)}</strong></button>
-      <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}</span><span>${shortDate(history[3].date)}</span><span>Today</span></span></button>
+      ${period.past ? `<div class="overview-balance-main"><span class="overview-eyebrow">Recorded month-end balance</span><strong class="overview-balance-amount comparison-value${balance<0?' is-negative':''}">${fmt(balance)}</strong></div>` : `<button type="button" class="overview-balance-main overview-balance-match" id="overview-match-bank" aria-label="Match this account balance with your bank"><span class="overview-balance-label"><span class="overview-eyebrow">${state.transactions.some(isPendingPurchase) ? 'Available balance' : 'Account balance'}</span><span class="overview-balance-action">Match bank ${arrow}</span></span><strong class="overview-balance-amount comparison-value${balance < 0 ? ' is-negative' : ''}">${fmt(balance)}</strong></button>`}
+      <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}</span><span>${shortDate(history[3].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
     </section>
-    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2><div class="overview-quickbar" aria-label="Daily and weekly limits">
+    ${period.past ? `<section class="overview-month-cash" aria-label="Recorded monthly cash flow"><div><span>Money in</span><strong class="comparison-value">${fmt(cashflow.income)}</strong></div><div><span>Money out</span><strong class="comparison-value">${fmt(cashflow.expense)}</strong></div><p class="comparison-value">Net change ${cashflow.net < 0 ? '−' : '+'}${fmt(Math.abs(cashflow.net))} · recorded cash movements</p></section>` : `    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2><div class="overview-quickbar" aria-label="Daily and weekly limits">
       ${stats.map(s => `<button type="button" class="overview-limit${s.over > 0 ? ' is-over' : ''}" data-overview-limit="${s.key}" aria-label="${s.label}: ${fmt(s.over > 0 ? s.over : s.left)} ${s.key === 'day' ? 'daily allowance, same as Weekly' : s.over > 0 ? 'over limit' : 'left'}. View calculation."><span class="overview-limit-heading"><span class="overview-limit-label">${s.label}</span><span class="overview-limit-value"><strong class="comparison-value">${fmt(s.over > 0 ? s.over : s.left)}</strong><span>${s.key === 'day' ? 'daily' : s.over > 0 ? 'over limit' : 'left'}</span></span></span>
         <span class="overview-meter" role="progressbar" aria-label="${s.label}: ${fmt(s.spent)} spent, ${fmt(s.left)} ${s.key === 'day' ? 'daily allowance' : 'remaining'}${s.over > 0 ? ', '+fmt(s.over)+' over limit' : ''}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(s.percent)}"><i style="width:${s.percent.toFixed(2)}%"></i></span>
         <span class="overview-limit-spent comparison-value">${fmt(s.spent)}${s.key === 'week' ? ' of '+fmt(inputs.weeklySummary.limit) : ''} spent</span></button>`).join('')}
       </div>${inputs.math.balance <= inputs.math.stopAt + inputs.math.bills ? '<p class="overview-reserve-note">Bills and buffer use your balance.</p>' : ''}
-    </section>
+    </section>`}
     <div class="overview-columns">
-      <section class="overview-activity" aria-labelledby="overview-activity-title"><div class="overview-section-heading"><h2 id="overview-activity-title">Recent activity</h2><div class="overview-activity-actions"><button type="button" class="overview-add" data-overview-go="add"><span class="overview-add-face">${add}<span>Add</span></span></button><button type="button" class="overview-link" data-overview-go="ledger">Ledger ${arrow}</button></div></div>
+      <section class="overview-activity" aria-labelledby="overview-activity-title"><div class="overview-section-heading"><h2 id="overview-activity-title">${period.past ? 'Month’s activity' : 'Recent activity'}</h2><div class="overview-activity-actions">${!period.past ? `<button type="button" class="overview-add" data-overview-go="add"><span class="overview-add-face">${add}<span>Add</span></span></button>` : ''}<button type="button" class="overview-link" data-overview-go="ledger"${period.past ? ` data-overview-month="${period.month}"` : ''}>Ledger ${arrow}</button></div></div>
         ${recent.length ? `<div class="overview-list">${recent.map(t => `<button type="button" class="overview-activity-row" data-overview-txn="${t.index}">
-          <span class="overview-entry-icon" aria-hidden="true">${icon(dashboardTransactionIcon(t))}</span><span class="overview-entry-main"><strong>${_escHtml(t.description || t.category || 'Entry')}</strong><small>${t.date === today() ? 'Today' : shortDate(t.date)}</small></span><span class="overview-entry-amount comparison-value${t.type === 'income' ? ' is-income' : ''}">${t.type === 'income' ? '+' : '−'}${fmt(Number(t.amount) || 0)}</span></button>`).join('')}</div>` : '<div class="overview-empty"><p>Your first entry starts here.</p><span>Tap Add to record a purchase or income.</span></div>'}
+          <span class="overview-entry-icon" aria-hidden="true">${icon(dashboardTransactionIcon(t))}</span><span class="overview-entry-main"><strong>${_escHtml(t.description || t.category || 'Entry')}</strong><small>${t.date === today() ? 'Today' : shortDate(t.date)}</small></span><span class="overview-entry-amount comparison-value${t.type === 'income' ? ' is-income' : ''}">${t.type === 'income' ? '+' : '−'}${fmt(Number(t.amount) || 0)}</span></button>`).join('')}</div>` : period.past ? '<div class="overview-empty"><p>No recorded entries in this month.</p><span>Choose another month to review your history.</span></div>' : '<div class="overview-empty"><p>Your first entry starts here.</p><span>Tap Add to record a purchase or income.</span></div>'}
       </section>
-      <section class="overview-bills" aria-labelledby="overview-bills-title"><div class="overview-section-heading"><div><h2 id="overview-bills-title">Upcoming bills</h2>${overdue ? `<p class="overview-overdue">${overdue} overdue</p>` : ''}</div><button type="button" class="overview-link" data-overview-go="bills">View all ${arrow}</button></div>
-        ${bills.length ? `<div class="overview-list">${bills.slice(0,2).map(b => `<button type="button" class="overview-bill-row" data-overview-bill="${b.index}" data-overview-month="${b.date.slice(0,7)}"><span class="overview-entry-icon${b.days < 0 ? ' is-overdue' : ''}" aria-hidden="true">${icon(/\b(internet|wifi|broadband)\b/i.test(b.name) ? 'wifi' : /\b(car|auto)\b/i.test(b.name) ? 'car' : 'calendar-blank')}</span><span class="overview-entry-main"><strong>${_escHtml(b.name)}</strong><small${b.days < 0 ? ' class="overview-overdue"' : ''}>${b.days < 0 ? 'Overdue · '+shortDate(b.date) : b.days === 0 ? 'Due today' : b.days === 1 ? 'Tomorrow · '+shortDate(b.date) : new Date(b.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})+' · '+shortDate(b.date)}</small></span><span class="overview-entry-amount comparison-value">${fmt(b.amount)}</span></button>`).join('')}</div>` : '<div class="overview-empty"><p>No unpaid bills due in the next 7 days.</p><span>Review your full schedule in Bills.</span></div>'}
+      <section class="overview-bills" aria-labelledby="overview-bills-title"><div class="overview-section-heading"><div><h2 id="overview-bills-title">${period.past ? 'Month’s bills' : 'Upcoming bills'}</h2>${overdue ? `<p class="overview-overdue">${overdue} overdue</p>` : ''}</div><button type="button" class="overview-link" data-overview-go="bills" data-overview-month="${period.month}">View all ${arrow}</button></div>
+        ${bills.length ? `<div class="overview-list">${bills.slice(0,2).map(b => `<button type="button" class="overview-bill-row" data-overview-bill="${b.index}" data-overview-month="${b.date.slice(0,7)}"><span class="overview-entry-icon${b.days < 0 ? ' is-overdue' : ''}" aria-hidden="true">${icon(/\b(internet|wifi|broadband)\b/i.test(b.name) ? 'wifi' : /\b(car|auto)\b/i.test(b.name) ? 'car' : 'calendar-blank')}</span><span class="overview-entry-main"><strong>${_escHtml(b.name)}</strong><small${b.days < 0 ? ' class="overview-overdue"' : ''}>${period.past ? (b.paid ? 'Paid' : 'Unpaid')+' · '+shortDate(b.date) : b.days < 0 ? 'Overdue · '+shortDate(b.date) : b.days === 0 ? 'Due today' : b.days === 1 ? 'Tomorrow · '+shortDate(b.date) : new Date(b.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})+' · '+shortDate(b.date)}</small></span><span class="overview-entry-amount comparison-value">${fmt(b.amount)}</span></button>`).join('')}</div>` : period.past ? '<div class="overview-empty"><p>No bills recorded for this month.</p></div>' : '<div class="overview-empty"><p>No unpaid bills due in the next 7 days.</p><span>Review your full schedule in Bills.</span></div>'}
       </section>
     </div>
     <details class="overview-more"><summary>More insights</summary><div class="overview-more-body">
-      ${renderMonthComparison(!!activeSkin(), dashMonth, true)}${renderPaydayForecast(!!activeSkin())}
+      ${renderMonthComparison(!!activeSkin(), dashMonth, true)}${!period.past ? renderPaydayForecast(!!activeSkin()) : ''}
       <details class="home-chart overview-history" id="home-chart"><summary>Balance history</summary><div class="dawg-sparkline-wrap"><canvas id="dawg-sparkline"></canvas></div><div class="dawg-time-btns"><span class="dawg-tbtn-pill"></span>${[['1w','1W'],['1m','1M'],['3m','3M'],['6m','6M'],['1y','1Y'],['all','ALL']].map(([range,label]) => `<button type="button" class="dawg-tbtn${range === 'all' ? ' dawg-tbtn-active' : ''}" data-range="${range}">${label}</button>`).join('')}</div></details>
       <details class="overview-gambling"><summary>Gambling summary</summary><div class="gambling-card">${_gamblingTrackerBody(gamblingMonth,gamblingAll)}</div></details>
-      <div class="overview-secondary-actions"><button type="button" class="overview-link" data-overview-go="insights">Open Insights ${arrow}</button><button type="button" class="overview-link" id="dash-reconcile">Match my bank</button><button type="button" class="overview-link" id="dash-month-prev">Previous month</button></div>
+      <div class="overview-secondary-actions"><button type="button" class="overview-link" data-overview-go="insights">Open Insights ${arrow}</button>${!period.past ? '<button type="button" class="overview-link" id="dash-reconcile">Match my bank</button>' : ''}</div>
     </div></details>
   </div>`;
 }
@@ -3103,7 +3133,7 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
 function attachOverviewSparkline() {
   const canvas = document.getElementById('overview-sparkline');
   if (!canvas) return;
-  const history = dashboardBalanceHistory(state.transactions, state.startingBalance);
+  const history = dashboardBalanceHistory(state.transactions, state.startingBalance,canvas.dataset.asOf || today());
   const draw = () => {
     if (!canvas.isConnected) return;
     const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -3113,7 +3143,7 @@ function attachOverviewSparkline() {
     canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
     context.scale(scale, scale);
     const palette = getComputedStyle(canvas);
-    const color = palette.getPropertyValue(balanceAsOf(today()) < 0 ? '--danger' : '--accent').trim();
+    const color = palette.getPropertyValue(balanceAsOf(canvas.dataset.asOf || today()) < 0 ? '--danger' : '--accent').trim();
     const values = history.map(point => point.balance);
     const low = Math.min(...values), high = Math.max(...values);
     const points = values.map((value,index) => ({x:4 + index / 6 * (width - 8), y:high === low ? height / 2 : 5 + (high - value) / (high - low) * (height - 14)}));
@@ -6952,7 +6982,7 @@ function renderDashboardDawg() {
   };
 
   const homeSpendingInputs = {dailyLimit:_latestDashboardLimitMath.perDay, weeklySummary:_weeklySummary, daySpent, weekSpent, math:_latestDashboardLimitMath};
-  if (!_isDebt && !isSimpleMode() && dashMonth === currentM) return renderEverydayDashboard(balance, homeSpendingInputs, gamblingMonth, gamblingAll);
+  if (!_isDebt && !isSimpleMode()) return renderEverydayDashboard(balance, homeSpendingInputs, gamblingMonth, gamblingAll);
 
   // Is the live balance already below the buffer floor?
   // When true, both budget tiles should show FAILED regardless of this week's spending.
@@ -8238,6 +8268,7 @@ function renderAdd() {
             <label class="radio-label"><input type="radio" name="etype" value="transfer"> Transfer</label>
           </div>
         </div>
+        <div class="entry-money-grid">
         <div class="form-row">
           <label class="form-label" for="add-amount">Amount ($)</label>
           <div class="amount-wrap">
@@ -8249,14 +8280,6 @@ function renderAdd() {
           <div id="add-amount-error" class="form-status" aria-live="polite"></div>
         </div>
 
-        <div class="form-row" id="add-desc-row">
-          <label class="form-label" for="add-desc">Description</label>
-          <input type="text" id="add-desc" enterkeyhint="done" class="form-input" placeholder="What was this for?" list="desc-suggestions" autocomplete="off">
-          <datalist id="desc-suggestions">${_descSugg}</datalist>
-        </div>
-        <details class="entry-options" id="add-options">
-          <summary><span class="entry-details-label">Details</span><span id="entry-details-summary">Account, category &amp; date</span></summary>
-          <div class="entry-options-body">
         <div class="form-row" id="add-cat-row">
           <label class="form-label" for="add-cat">Category</label>
           <div style="flex:1">
@@ -8264,6 +8287,15 @@ function renderAdd() {
             <input type="text" id="add-cat-custom" aria-label="Custom category" class="form-input" placeholder="Type custom category" style="display:none;margin-top:6px">
           </div>
         </div>
+        </div>
+        <div class="form-row" id="add-desc-row">
+          <label class="form-label" for="add-desc">Description</label>
+          <input type="text" id="add-desc" enterkeyhint="done" class="form-input" placeholder="What was this for?" list="desc-suggestions" autocomplete="off">
+          <datalist id="desc-suggestions">${_descSugg}</datalist>
+        </div>
+        <details class="entry-options" id="add-options">
+          <summary><span class="entry-details-label">Details</span><span id="entry-details-summary">Account, status &amp; date</span></summary>
+          <div class="entry-options-body">
         <div class="form-row">
           <label class="form-label" for="add-acct">From Account</label>
           <select id="add-acct" class="form-input form-select">${acctOptions}</select>
@@ -8426,20 +8458,18 @@ function renderLedger() {
           </div>
         </div>
         <div class="ledger-inline-edit">
+          <h3 class="ie-heading">Edit transaction</h3>
           <div class="ie-grid">
-            <select class="form-input ie-type">
-              <option value="expense"${t.type === 'expense' ? ' selected' : ''}>Expense</option>
-              <option value="income"${t.type === 'income' ? ' selected' : ''}>Income</option>
-            </select>
-            <input type="date" class="form-input ie-date" value="${t.date}">
-            <select class="form-input ie-cat">${catOptions}</select>
-            <input type="text" class="form-input ie-desc" value="${_escHtml(t.description)}" placeholder="Description">
-            <input type="number" class="form-input ie-amount" value="${t.amount}" step="0.01" min="0" placeholder="Amount" inputmode="decimal">
+            <label class="ie-field">Type<select class="form-input ie-type"><option value="expense"${t.type === 'expense' ? ' selected' : ''}>Expense</option><option value="income"${t.type === 'income' ? ' selected' : ''}>Income</option></select></label>
+            <label class="ie-field">Amount ($)<input type="number" class="form-input ie-amount" value="${t.amount}" step="0.01" min="0.01" inputmode="decimal"></label>
+            <label class="ie-field">Date<input type="date" class="form-input ie-date" value="${t.date}"></label>
+            <label class="ie-field">Category<select class="form-input ie-cat">${catOptions}</select></label>
+            <label class="ie-field ie-field-wide">Description<input type="text" class="form-input ie-desc" value="${_escHtml(t.description)}" placeholder="Description"></label>
           </div>
           ${t.type === 'expense' && !t._xfer && !isBillTxn(t) ? `<label class="ie-status-label">Purchase status<select class="form-input ie-status" aria-label="Purchase status"><option value="posted"${!isPendingPurchase(t) ? ' selected' : ''}>Posted</option><option value="pending"${isPendingPurchase(t) ? ' selected' : ''}>Pending</option></select></label>` : ''}
           <label class="ie-exclude-label"><input type="checkbox" class="ie-exclude"${t.excludeFromBudget ? ' checked' : ''}> Don't count toward weekly spending</label>
           <div class="ie-btns">
-            <button class="btn-sm ie-save" data-idx="${t._i}">Save</button>
+            <button class="btn-sm ie-save" data-idx="${t._i}">Save changes</button>
             <button class="ie-cancel">Cancel</button>
           </div>
         </div>
@@ -9406,8 +9436,8 @@ function renderBills() {
     const frequency = b.frequency || 'monthly';
     const anchor = b.startDate || date || today();
     return `<article class="bill-card${paid && date ? ' bill-card-paid':''}" data-bill-index="${i}">
-      <div class="bill-card-main"><span class="cat-dot" style="background:${catColor(b.category,'#9896a4')}"></span><div class="bill-card-info"><div class="bill-card-name">${_escHtml(b.name)}</div><div class="bill-card-meta">${_escHtml(billScheduleLabel(b))} · ${date ? date : _escHtml(b.startDate || 'day '+b.dueDay)}${linkName ? ' · '+_escHtml(linkName) : ''}</div></div><div class="bill-card-right"><div class="bill-card-amt">${Number.isFinite(amount)?fmt(amount):'Review amount'}</div>${date ? billBadgeHtml(b,m,isCurMonth) : '<span class="bill-badge">Not due this month</span>'}</div></div>
-      <div class="bill-card-actions">${date ? `<button type="button" class="btn-xs bill-paid-btn${paid?' bill-unpaid-btn':''}" data-idx="${i}" data-paid="${paid}">${paid?'↩ Mark unpaid':'Mark paid'}</button>${paid && !deducted ? `<button type="button" class="btn-xs bill-deduct-btn" data-idx="${i}">Deduct cash</button>`:''}`:''}<details class="row-actions"><summary aria-label="Actions for ${_escHtml(b.name)}">⋯</summary><div><button type="button" class="btn-xs bill-edit-btn" data-idx="${i}">Edit</button><button type="button" class="btn-xs btn-danger bill-delete-btn" data-idx="${i}">Delete</button></div></details></div>
+      <div class="bill-card-main"><span class="cat-dot" style="background:${catColor(b.category,'#9896a4')}"></span><div class="bill-card-info"><div class="bill-card-name">${_escHtml(b.name)}</div><div class="bill-card-meta">${date ? new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}) : _escHtml(b.startDate || 'day '+b.dueDay)}${frequency!=='monthly' ? ' · '+_escHtml(billScheduleLabel(b)) : ''}${linkName ? ' · '+_escHtml(linkName) : ''}</div></div><div class="bill-card-right"><div class="bill-card-amt">${Number.isFinite(amount)?fmt(amount):'Review amount'}</div>${date ? billBadgeHtml(b,m,isCurMonth) : '<span class="bill-badge">Not due this month</span>'}</div></div>
+      <div class="bill-card-actions">${date && !paid ? `<button type="button" class="btn-xs bill-paid-btn" data-idx="${i}" data-paid="false">Mark paid</button>`:''}<details class="row-actions"><summary aria-label="Actions for ${_escHtml(b.name)}">⋯</summary><div>${date && paid ? `<button type="button" class="btn-xs bill-paid-btn bill-unpaid-btn" data-idx="${i}" data-paid="true">Mark unpaid</button>${!deducted ? `<button type="button" class="btn-xs bill-deduct-btn" data-idx="${i}">Deduct cash</button>`:''}`:''}<button type="button" class="btn-xs bill-edit-btn" data-idx="${i}">Edit</button><button type="button" class="btn-xs btn-danger bill-delete-btn" data-idx="${i}">Delete</button></div></details></div>
       ${date && paid ? `<p class="bill-deduct-note ${deducted?'is-deducted':'not-deducted'}">${deducted ? `${fmt(amount)} deducted from cash` : 'Cash expense not logged here'}</p>`:''}
       <div class="bill-edit-form" id="bill-edit-${i}" style="display:none">
         <label class="form-label" for="bill-edit-name-${i}">Bill name</label><input id="bill-edit-name-${i}" class="form-input bill-edit-name" value="${_escHtml(b.name)}">
@@ -9463,7 +9493,7 @@ function refreshBillsView(billIndex) {
   if (main) main.scrollTop = scroll;
   const focus = day
     ? document.querySelector(`#bcal-day-detail [data-bidx="${billIndex}"]`)
-    : document.querySelector(`.bill-paid-btn[data-idx="${billIndex}"]`);
+    : document.querySelector(`.bill-card[data-bill-index="${billIndex}"] .bill-card-actions > .bill-paid-btn`) || document.querySelector(`.bill-card[data-bill-index="${billIndex}"] .row-actions > summary`);
   focus?.focus({ preventScroll: true });
 }
 
@@ -12670,8 +12700,8 @@ function attachDashboardDawg() {
   document.querySelectorAll('[data-overview-limit]').forEach(button => button.addEventListener('click', () => showDashboardLimitMath(button.dataset.overviewLimit === 'day' ? 'daily' : 'weekly')));
   const resetLedger = () => { ledgerStatusFilter='all'; ledgerFilter = ''; ledgerCatFilter = ''; ledgerTypeFilter = 'all'; ledgerAllAccounts = false; ledgerDateFrom = ''; ledgerDateTo = ''; ledgerView = 'transactions'; };
   document.querySelectorAll('[data-overview-go]').forEach(button => button.addEventListener('click', () => {
-    if (button.dataset.overviewGo === 'ledger') resetLedger();
-    if (button.dataset.overviewGo === 'bills') billsMonth = localMonthKey();
+    if (button.dataset.overviewGo === 'ledger') { resetLedger(); if(button.dataset.overviewMonth){const period=dashboardMonthContext(button.dataset.overviewMonth);ledgerDateFrom=period.start;ledgerDateTo=period.end;ledgerFiltersOpen=true;} }
+    if (button.dataset.overviewGo === 'bills') billsMonth = button.dataset.overviewMonth || localMonthKey();
     showTab(button.dataset.overviewGo);
   }));
   document.querySelectorAll('[data-overview-txn]').forEach(button => button.addEventListener('click', () => {
@@ -12770,8 +12800,14 @@ function attachDashboardDawg() {
     _quickAddType = 'income'; _quickAddCategory = 'Gambling'; showTab('add');
   });
 
+  document.getElementById('dash-month-select')?.addEventListener('change',event=>{
+    const period=dashboardMonthContext(event.target.value);
+    dashMonth=period.month; render();
+  });
+  document.getElementById('dash-month-current')?.addEventListener('click',()=>{dashMonth=localMonthKey();render();});
   // Month navigator
   document.getElementById('dash-month-prev')?.addEventListener('click', () => {
+    if(dashMonth <= '1900-01')return;
     const yr = parseInt(dashMonth.slice(0,4)), mo = parseInt(dashMonth.slice(5,7));
     const d  = new Date(yr, mo - 2, 1); // mo-1 for 0-index, then -1 more for previous month
     dashMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0');
@@ -13021,7 +13057,7 @@ function _showFastAdd() {
 
   overlay.innerHTML = `
     <div id="fast-add-sheet" class="fast-add-sheet">
-      <div class="fas-grabber"></div>
+      <div class="fas-grabber" aria-hidden="true"></div><div class="fas-header"><h2 id="fas-title">Add transaction</h2><button type="button" id="fas-close" aria-label="Close add transaction">×</button></div><div class="fas-body">
       <div class="fas-type-row">
         <button class="fas-type-btn fas-expense-active" data-type="expense">Expense</button>
         <button class="fas-type-btn" data-type="income">Income</button>
@@ -13041,8 +13077,9 @@ function _showFastAdd() {
       <div class="fas-amount-row">
         <span class="fas-currency">$</span>
         <input type="number" id="fas-amount" class="fas-amount-input" placeholder="0.00"
-               inputmode="decimal" step="0.01" min="0" autocomplete="off">
+               inputmode="decimal" step="0.01" min="0" enterkeyhint="next" aria-label="Amount in dollars" aria-describedby="fas-error" autocomplete="off">
       </div>
+      <div class="fas-field"><label class="fas-label" for="fas-desc">Description</label><input type="text" id="fas-desc" class="fas-desc-input" placeholder="Optional description" enterkeyhint="done" autocomplete="off"></div>
       ${multiAcct ? `
       <div class="fas-field">
         <label class="fas-label" id="fas-from-label">Account</label>
@@ -13059,12 +13096,33 @@ function _showFastAdd() {
         </div>
       </div>
       <label class="fas-pending" id="fas-pending-row"><input type="checkbox" id="fas-pending"> Pending purchase</label>
-      <input type="text" id="fas-desc" class="fas-desc-input" placeholder="Description (optional)" autocomplete="off">
-      <button id="fas-submit" class="fas-submit-btn btn-primary">Add</button>
+      </div><div class="fas-footer"><p id="fas-error" class="form-status" aria-live="polite"></p><button id="fas-submit" class="fas-submit-btn btn-primary">Add transaction</button></div>
     </div>`;
 
   document.body.appendChild(overlay);
-  setTimeout(() => overlay.querySelector('#fas-amount')?.focus(), 80);
+  overlay.querySelector('#fast-add-sheet').setAttribute('aria-labelledby','fas-title');
+  // The keyboard opens only after a user chooses an input. Keep the footer
+  // inside the visible viewport, including keyboards that overlay the layout.
+  const viewport = window.visualViewport;
+  let viewportFrame;
+  function fitViewport() {
+    overlay.style.setProperty('--fas-viewport-top', (viewport?.offsetTop || 0)+'px');
+    overlay.style.setProperty('--fas-viewport-height', (viewport?.height || window.innerHeight)+'px');
+    cancelAnimationFrame(viewportFrame);
+    viewportFrame=requestAnimationFrame(()=>{
+      const active=document.activeElement;
+      if(active?.matches('input') && overlay.contains(active)) active.scrollIntoView({block:'nearest'});
+    });
+  }
+  fitViewport();
+  viewport?.addEventListener('resize',fitViewport);
+  viewport?.addEventListener('scroll',fitViewport);
+  window.addEventListener('resize',fitViewport);
+  const releaseFocus=manageModalFocus(overlay,overlay.querySelector('#fas-close'),()=>close());
+  overlay.querySelector('#fas-close').addEventListener('click',()=>close());
+  overlay.querySelector('#fas-amount').addEventListener('keydown',event=>{
+    if(event.key==='Enter') {event.preventDefault();overlay.querySelector('#fas-desc').focus();}
+  });
 
   let selType    = 'expense';
   let selCat     = cats[0];
@@ -13086,7 +13144,7 @@ function _showFastAdd() {
     if (catField) catField.style.display = isXfer ? 'none' : '';
     const fromLabel = overlay.querySelector('#fas-from-label');
     if (fromLabel) fromLabel.textContent = isXfer ? 'From account' : 'Account';
-    overlay.querySelector('#fas-submit').textContent = isXfer ? 'Transfer' : 'Add';
+    overlay.querySelector('#fas-submit').textContent = isXfer ? 'Transfer' : 'Add transaction';
   }
 
   overlay.querySelectorAll('.fas-type-btn').forEach(btn =>
@@ -13168,8 +13226,6 @@ function _showFastAdd() {
       }
       overlay.querySelectorAll('#fas-tmpls .tmpl-chip').forEach(c => c.classList.remove('tmpl-chip-active'));
       chip.classList.add('tmpl-chip-active');
-      updateEntryDetails();
-      if (amtEl) { amtEl.focus(); amtEl.select(); }
       haptic([8]);
     });
   });
@@ -13182,6 +13238,11 @@ function _showFastAdd() {
   function close(fromPop) {
     if (_closing) return;
     _closing = true;
+    viewport?.removeEventListener('resize',fitViewport);
+    viewport?.removeEventListener('scroll',fitViewport);
+    window.removeEventListener('resize',fitViewport);
+    cancelAnimationFrame(viewportFrame);
+    releaseFocus();
     overlay.classList.add('fast-add-out');
     setTimeout(() => overlay.remove(), 260);
     if (!fromPop) {
@@ -13195,11 +13256,15 @@ function _showFastAdd() {
     const submit=event.currentTarget;if(submit.disabled)return;submit.disabled=true;
     try {
     const amount = parseFloat(overlay.querySelector('#fas-amount').value);
-    if (!amount || amount <= 0) { overlay.querySelector('#fas-amount').focus(); return; }
+    const error=overlay.querySelector('#fas-error');
+    error.textContent='';
+    if (!Number.isFinite(amount) || amount <= 0) { error.textContent='Enter an amount greater than zero.'; return; }
+    overlay.querySelector('#fas-desc').blur();
     const desc = overlay.querySelector('#fas-desc').value.trim();
 
     if (selType === 'transfer') {
       if (!toAcct || toAcct === fromAcct) {
+        error.textContent='Choose a different destination account.';
         const toField = overlay.querySelector('#fas-to-field');
         toField?.classList.add('fas-shake');
         setTimeout(() => toField?.classList.remove('fas-shake'), 450);
@@ -13248,7 +13313,7 @@ function _showFastAdd() {
     else showPayday(amount, finalDesc, fromAcct, incomeCategory);
     close();
     render();
-    } catch(error) { _toast(error.message || 'The entry could not be saved.',5000); }
+    } catch(error) { overlay.querySelector('#fas-error').textContent=error.message || 'The entry could not be saved.'; }
     finally { if(!_closing)submit.disabled=false; }
   });
 }
@@ -13303,12 +13368,10 @@ function attachAdd() {
   function updateEntryDetails() {
     const type=document.querySelector('input[name="etype"]:checked')?.value || 'expense';
     const account=document.getElementById('add-acct')?.selectedOptions[0]?.textContent || 'Account';
-    const category=document.getElementById('add-cat')?.value;
-    const chosen=category === '__custom__' ? document.getElementById('add-cat-custom')?.value || 'Custom category' : category;
     const date=document.getElementById('add-date')?.value;
     const parts=[account];
     if(type==='transfer') parts.push('to '+(document.getElementById('add-to-acct')?.selectedOptions[0]?.textContent || 'account'));
-    else parts.push(document.getElementById('split-toggle')?.checked ? 'Split categories' : chosen);
+    else if(document.getElementById('split-toggle')?.checked) parts.push('Split categories');
     if(type==='expense') parts.push(document.querySelector('input[name="purchase-status"]:checked')?.value === 'pending' ? 'Pending' : 'Posted');
     if(date && date!==today()) parts.push(date);
     if(document.getElementById('add-recurring')?.checked)parts.push('Repeats monthly');
@@ -13371,6 +13434,7 @@ function attachAdd() {
       }
       document.querySelectorAll('#add-tmpl-chips .tmpl-chip').forEach(c => c.classList.remove('tmpl-chip-active'));
       chip.classList.add('tmpl-chip-active');
+      updateEntryDetails();
       if (amtEl) { amtEl.focus(); amtEl.select(); }  // ready to tweak today's price
       haptic([8]);
     });
@@ -13929,6 +13993,7 @@ async function _onLedgerListClick(e) {
     const row     = editBtn.closest('.ledger-row');
     const editDiv = row.querySelector('.ledger-inline-edit');
     const isOpen  = editDiv.style.display === 'block';
+    row.querySelector('.ledger-row-actions')?.removeAttribute('open');
     document.querySelectorAll('.ledger-inline-edit').forEach(d => d.style.display = 'none');
     document.querySelectorAll('.ledger-row').forEach(r => r.classList.remove('selected'));
     if (!isOpen) { editDiv.style.display = 'block'; row.classList.add('selected'); }

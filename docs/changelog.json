@@ -1,5 +1,17 @@
 [
  {
+  "version": "5.77.0",
+  "date": "2026-12-02",
+  "changes": [
+   "Dashboard month arrows and a month picker let you browse previous months in the same layout. Past months show recorded month-end balance, cash movements, four recent entries and bill status, with links to the selected month’s Ledger and Bills.",
+   "Category selection is visible beside Amount in Add Entry, including custom categories. Manual choices stay selected as you enter a description; account, date, pending state and advanced options remain in Details.",
+   "Transaction editing uses consistent labelled fields and aligned Save changes and Cancel actions. Opening an editor closes its row menu.",
+   "Bills use compact rows with shorter date labels. Mark paid stays visible; paid bills offer reversal, cash logging, Edit and Delete through their actions menu.",
+   "Accounts overview quick entry opens without the keyboard. Amount and description are together, while a separate Add action follows the visible viewport above software keyboards. Close, Escape and browser Back restore page focus; frequent templates no longer trigger an undefined-function error.",
+   "Added responsive layouts for larger text and kept the Home and Weekly daily allowance calculation unchanged."
+  ]
+ },
+ {
   "version": "5.76.0",
   "date": "2026-11-27",
   "changes": [
