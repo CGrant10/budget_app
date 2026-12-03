@@ -1,3 +1,21 @@
+# Ledger page movement and account-row containment — v5.79.2
+
+## Findings and fixes
+
+The user confirmed that the whole Ledger page moved when switching its slider. Frame sampling reproduced an **8px vertical movement** in the main content, tab track and count badge, while the bottom navigation stayed still. Ledger view and filter handlers called full `render()`, replaying the page entrance animation. They now update the list and control state in place. The tab nodes, highlight, search field and disclosure panels survive the update. Pressing the tab no longer scales its label/badge independently of the highlight.
+
+The account overview row still used an older press glitch: scale(1.025), sideways offsets and drop shadows. Its left edge moved from 18px to 13.675px while its scroll container clipped at 18px. The horizontal entrance stagger also moved rows through that boundary. The old press effect and artificial 260ms delay are removed; wallet rows fade without translation. A 4px list gutter contains the selected border and focus outline. Repeated taps cannot start duplicate account switches.
+
+## Verification
+
+Evidence: `/workspace/setup-audit/ledger-account-5792/` contains before-frame records, `checks.js`, `results.json` and after screenshots. Twelve normal-motion combinations cover Gengar, Bears, Light and Dark at 320, 390 and 1440px. Every sampled frame keeps Ledger track/badge/navigation vertical positions steady, preserves the same tab/search nodes, and contains actual account-row edges inside the list during entry, focus and tap.
+
+Functional browser checks cover Bill payments/Transactions counts, Income filtering, clear filters, search focus, category, sort, all-account read-only rows, select mode, reduced motion and 200% text at 320px. All 14 Node regression suites pass. The broader 37-case normal-motion sweep covers all 28 themes plus Ledger/Quiet/Grid skins on Gengar, Bears and Light; first-frame styling, rapid reversals, page navigation and resize checks pass. A fresh v5.79.2 service-worker cache passes offline entry, edit, quick income and persistence checks. JavaScript syntax, whitespace and release metadata checks pass. Financial calculations and persisted history are preserved.
+
+The account-row and Ledger-page checks specifically cover the effects missed by v5.79.1's navigation-highlight checks. Headless Chromium exercises real animation frames; physical phone rendering remains outside this environment.
+
+---
+
 # Soft Halo motion fixes — v5.79.1
 
 final result: passed

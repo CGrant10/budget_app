@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.79.1';
+const VERSION = '5.79.2';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -6015,8 +6015,7 @@ function runSplash() {
 const ANIM_CLASSES = ['anim-slide-right','anim-slide-left','anim-fade-up','anim-zoom-in','anim-zoom-out'];
 
 // Selectors for every "card / row" element that should stagger in on page load.
-// Delays are injected as inline animation styles so a single @keyframes (acctRowIn)
-// covers all pages consistently.
+// Delays are injected inline. Wallet rows fade without moving their bordered edges.
 const STAGGER_SEL = [
   '.dawg-section-card',
   '.dawg-balance-card',
@@ -6049,7 +6048,8 @@ function _applyStagger(container) {
   if (!root) return;
   root.querySelectorAll(STAGGER_SEL).forEach((el, i) => {
     const delay = (Math.min(i, 8) * 0.05).toFixed(2);
-    el.style.animation = `acctRowIn .3s cubic-bezier(.22,1,.36,1) ${delay}s both`;
+    const animation = el.classList.contains('daily-account-row') ? 'accountRowFade' : 'acctRowIn';
+    el.style.animation = `${animation} .3s cubic-bezier(.22,1,.36,1) ${delay}s both`;
   });
 }
 
@@ -6348,13 +6348,11 @@ function render() {
     main.firstElementChild?.classList.add('daily-page');
     _haloRuntime.prepare(main);
     _applyPageTransition(main, _oldHTML, _transType);
+    let accountOpening = false;
     document.querySelectorAll('.acct-row').forEach(tile => {
       tile.addEventListener('click', async () => {
-        // Glitch + press glow on tap, then transition
-        tile.classList.remove('acct-row-glitch-tap');
-        void tile.offsetWidth; // force reflow so animation restarts cleanly
-        tile.classList.add('acct-row-tapped', 'acct-row-glitch-tap');
-        await new Promise(r => setTimeout(r, 260)); // match acct-tap-glitch duration
+        if (accountOpening) return;
+        accountOpening = true;
         _navPush();
         _pageTransition = 'zoom-in';
         showingAccountPicker = false;        // set BEFORE switchAccount so its render() sees correct state
@@ -8641,8 +8639,8 @@ function renderLedger() {
       ${ledgerUndoHtml()}
       <div class="ledger-bank-match"><button type="button" id="ledger-bank-match" class="overview-link">${state.reconciliationDraft ? state.reconciliationDraft.mode === 'quick' ? 'Resume balance update' : 'Resume bank review' : 'Match my bank'} ${ICONS.chevronRight || '→'}</button><p>${_escHtml(bankMatchStatus())}</p></div>
       <div class="ledger-view-tabs">
-        <button class="lv-tab${ledgerView === 'transactions' ? ' active' : ''}" data-view="transactions">Transactions${_allTxnRows.length ? ` <span class="lv-count">${_allTxnRows.length}</span>` : ''}</button>
-        <button class="lv-tab${ledgerView === 'bills' ? ' active' : ''}" data-view="bills">Bill payments${_allBillRows.length ? ` <span class="lv-count">${_allBillRows.length}</span>` : ''}</button>
+        <button class="lv-tab${ledgerView === 'transactions' ? ' active' : ''}" data-view="transactions" aria-pressed="${ledgerView === 'transactions'}">Transactions${_allTxnRows.length ? ` <span class="lv-count">${_allTxnRows.length}</span>` : ''}</button>
+        <button class="lv-tab${ledgerView === 'bills' ? ' active' : ''}" data-view="bills" aria-pressed="${ledgerView === 'bills'}">Bill payments${_allBillRows.length ? ` <span class="lv-count">${_allBillRows.length}</span>` : ''}</button>
       </div>
       <div class="ledger-filter-bar">
         <div class="lf-row1">
@@ -8659,13 +8657,13 @@ function renderLedger() {
             <option value="amount-asc"${ledgerSort === 'amount-asc' ? ' selected' : ''}>$ Low</option>
           </select>
           <button id="ledger-density" class="lf-density-btn" title="Row density" aria-label="Toggle row density (currently ${density})">${density === 'compact' ? '≣' : '≡'}</button>
-          ${state.accounts.length > 1 && ledgerView !== 'bills' ? `<button id="ledger-all-accts" class="lf-density-btn${ledgerAllAccounts ? ' lf-allacct-on' : ''}" title="Search across all accounts" aria-label="Toggle search across all accounts" aria-pressed="${ledgerAllAccounts}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>` : ''}
+          ${state.accounts.length > 1 ? `<button${ledgerView === 'bills' ? ' hidden' : ''} id="ledger-all-accts" class="lf-density-btn${ledgerAllAccounts ? ' lf-allacct-on' : ''}" title="Search across all accounts" aria-label="Toggle search across all accounts" aria-pressed="${ledgerAllAccounts}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>` : ''}
         </div>
         <div class="lf-row2">
           <div class="type-pills">
-            <button class="type-pill${ledgerTypeFilter === 'all' ? ' active' : ''}" data-type="all">All</button>
-            <button class="type-pill${ledgerTypeFilter === 'income' ? ' active' : ''}" data-type="income">Income</button>
-            <button class="type-pill${ledgerTypeFilter === 'expense' ? ' active' : ''}" data-type="expense">Expense</button>
+            <button class="type-pill${ledgerTypeFilter === 'all' ? ' active' : ''}" data-type="all" aria-pressed="${ledgerTypeFilter === 'all'}">All</button>
+            <button class="type-pill${ledgerTypeFilter === 'income' ? ' active' : ''}" data-type="income" aria-pressed="${ledgerTypeFilter === 'income'}">Income</button>
+            <button class="type-pill${ledgerTypeFilter === 'expense' ? ' active' : ''}" data-type="expense" aria-pressed="${ledgerTypeFilter === 'expense'}">Expense</button>
           </div>
           <select id="ledger-cat-filter" aria-label="Filter by category" class="form-input lf-cat">
             <option value="">All categories</option>
@@ -8686,11 +8684,10 @@ function renderLedger() {
           <button id="ledger-export-csv" class="btn-xs"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button>
           <button id="ledger-find-dupes" class="btn-xs" title="Scan for duplicate transactions"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Duplicates</button>
           <button id="ledger-find-amount" class="btn-xs" title="Find transactions that add up to an amount"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Find $</button>
-          ${ledgerView !== 'bills' && !_crossAcct ? `<button id="ledger-select-toggle" class="btn-xs${_ledgerSelectMode ? ' btn-xs-active' : ''}" title="Select multiple to delete or recategorize"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>${_ledgerSelectMode ? 'Cancel' : 'Select'}</button>` : ''}
+          <button${ledgerView === 'bills' || _crossAcct ? ' hidden' : ''} id="ledger-select-toggle" class="btn-xs${_ledgerSelectMode ? ' btn-xs-active' : ''}" title="Select multiple to delete or recategorize"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>${_ledgerSelectMode ? 'Cancel' : 'Select'}</button>
         </div>
         </details>
-        ${(ledgerFilter || ledgerStatusFilter !== 'all' || ledgerTypeFilter !== 'all' || ledgerCatFilter || ledgerDateFrom || ledgerDateTo)
-          ? `<button id="ledger-clear-filters" class="lf-clear-btn">✕ Clear filters</button>` : ''}
+        <button id="ledger-clear-filters" class="lf-clear-btn"${(ledgerFilter || ledgerStatusFilter !== 'all' || ledgerTypeFilter !== 'all' || ledgerCatFilter || ledgerDateFrom || ledgerDateTo) ? '' : ' hidden'}>✕ Clear filters</button>
       </div>
       <div class="ledger-list${density === 'compact' ? ' compact' : ''}${_ledgerSelectMode ? ' select-mode' : ''}">
         ${rowsHtml || (state.transactions.length === 0
@@ -13996,7 +13993,7 @@ function exportCSVTemplate() {
 }
 
 function attachLedger() {
-  document.getElementById('ledger-status-filter')?.addEventListener('change',event=>{ledgerStatusFilter=event.target.value;render();});
+  document.getElementById('ledger-status-filter')?.addEventListener('change',event=>{ledgerStatusFilter=event.target.value;_refreshLedgerList();});
   document.getElementById('ledger-undo-dismiss')?.addEventListener('click',()=>{_ledgerUndo=null;render();});
   document.getElementById('ledger-undo')?.addEventListener('click',async()=>{
     try { undoLedgerChange(); await autoUpdateWeeklyPlan();
@@ -14014,28 +14011,30 @@ function attachLedger() {
     _refreshLedgerList();
   }, 200));
   document.getElementById('ledger-sort')?.addEventListener('change', e => {
-    ledgerSort = e.target.value; render();
+    ledgerSort = e.target.value; _refreshLedgerList();
   });
   document.getElementById('ledger-cat-filter')?.addEventListener('change', e => {
-    ledgerCatFilter = e.target.value; render();
+    ledgerCatFilter = e.target.value; _refreshLedgerList();
   });
   document.getElementById('ledger-date-from')?.addEventListener('change', e => {
-    ledgerDateFrom = e.target.value; render();
+    ledgerDateFrom = e.target.value; _refreshLedgerList();
   });
   document.getElementById('ledger-date-to')?.addEventListener('change', e => {
-    ledgerDateTo = e.target.value; render();
+    ledgerDateTo = e.target.value; _refreshLedgerList();
   });
   document.querySelectorAll('.type-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       ledgerTypeFilter = btn.dataset.type;
-      render();
+      _ledgerShowAll = false;
+      _refreshLedgerList();
     });
   });
   document.querySelectorAll('.lv-tab').forEach(btn => {
     btn.addEventListener('click', () => {
       if (ledgerView === btn.dataset.view) return;
       ledgerView = btn.dataset.view;
-      render();
+      _ledgerShowAll = false;
+      _refreshLedgerList();
     });
   });
   document.getElementById('ledger-density')?.addEventListener('click', () => {
@@ -14052,13 +14051,13 @@ function attachLedger() {
   document.getElementById('ledger-all-accts')?.addEventListener('click', () => {
     ledgerAllAccounts = !ledgerAllAccounts;
     _ledgerShowAll = false;
-    render();
+    _refreshLedgerList();
   });
 
   document.getElementById('ledger-clear-filters')?.addEventListener('click', () => {
     ledgerFilter = ''; ledgerTypeFilter = 'all'; ledgerStatusFilter = 'all'; ledgerCatFilter = '';
     ledgerDateFrom = ''; ledgerDateTo = '';
-    render();
+    _refreshLedgerList();
   });
 
   _attachLedgerRows();
@@ -14110,15 +14109,37 @@ function attachLedger() {
   });
 }
 
-// Re-render ONLY the ledger list + count, leaving the filter bar (and the focused search
-// box) intact. Used while typing in search so the keyboard never closes.
+// Update results and control state in place. Tabs, their moving highlight, disclosure
+// panels and the focused search field survive every filter/view change.
 function _refreshLedgerList() {
   const curList = document.querySelector('.ledger-list');
   if (!curList) { render(); return; }
   const tmp = document.createElement('div');
   tmp.innerHTML = renderLedger();
   const newList = tmp.querySelector('.ledger-list');
-  if (newList) curList.innerHTML = newList.innerHTML;
+  if (newList) {
+    curList.innerHTML = newList.innerHTML;
+    curList.className = newList.className;
+  }
+  document.querySelectorAll('.ledger-view-tabs .lv-tab,.type-pills .type-pill').forEach(btn => {
+    const active = btn.classList.contains('lv-tab') ? btn.dataset.view === ledgerView : btn.dataset.type === ledgerTypeFilter;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  ['ledger-search','ledger-sort','ledger-cat-filter','ledger-status-filter','ledger-date-from','ledger-date-to'].forEach(id => {
+    const current = document.getElementById(id), next = tmp.querySelector(`#${id}`);
+    if (current && next && current.value !== next.value) current.value = next.value;
+  });
+  ['ledger-all-accts','ledger-select-toggle','ledger-clear-filters'].forEach(id => {
+    const current = document.getElementById(id), next = tmp.querySelector(`#${id}`);
+    if (!current || !next) return;
+    current.hidden = next.hidden;
+    current.className = next.className;
+    if (next.hasAttribute('aria-pressed')) current.setAttribute('aria-pressed', next.getAttribute('aria-pressed'));
+  });
+  const filterCount = document.querySelector('#ledger-filter-options summary span');
+  if (filterCount) filterCount.textContent = tmp.querySelector('#ledger-filter-options summary span').textContent;
+  _haloRuntime.queue();
   const newSub = tmp.querySelector('.page-sub');
   const curSub = document.querySelector('.page .page-sub');
   if (newSub && curSub) curSub.textContent = newSub.textContent;
