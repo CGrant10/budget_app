@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.79.0';
+const VERSION = '5.79.1';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -6062,18 +6062,6 @@ function _applyPageTransition(main, oldHTML, transType) {
   // Reset global flag immediately so re-entrant calls default to fade
   _pageTransition = 'fade';
 
-  // Cancel any still-running slide cleanup from a previous transition.
-  // Restore real content so _oldHTML isn't the track wrapper on rapid re-nav.
-  if (_slideCleanupTimer) {
-    clearTimeout(_slideCleanupTimer);
-    _slideCleanupTimer = null;
-    if (_slidePendingHTML !== null) {
-      const _m = document.getElementById('main-content');
-      if (_m) { _m.style.overflow = ''; _m.innerHTML = _slidePendingHTML; }
-      _slidePendingHTML = null;
-    }
-  }
-
   const isSlide = (transType === 'slide-right' || transType === 'slide-left') && oldHTML && oldHTML.trim();
 
   if (!isSlide) {
@@ -6118,11 +6106,15 @@ function _applyPageTransition(main, oldHTML, transType) {
   // This means the browser never gets a chance to paint main.innerHTML = newHTML
   // directly — those nodes go straight into the panel without an intermediate paint.
   const newPanel = document.createElement('div');
+  newPanel.className='page-slide-panel';
   newPanel.style.cssText = 'width:50%;flex-shrink:0;height:100%;overflow:hidden;';
   while (main.firstChild) newPanel.appendChild(main.firstChild);
 
   // ── Build the outgoing (old) panel from the captured HTML string ───────────
   const oldPanel = document.createElement('div');
+  oldPanel.className='page-slide-panel';
+  oldPanel.inert=true;
+  oldPanel.setAttribute('aria-hidden','true');
   oldPanel.style.cssText = 'width:50%;flex-shrink:0;height:100%;overflow:hidden;';
   oldPanel.innerHTML = oldHTML;
 
@@ -6200,56 +6192,100 @@ function _haloReveal(panel, open, display = '') {
 function _ensureHaloUI() {
   if (_haloRuntime) { _haloRuntime.queue(); return; }
   const groups = '.entry-type-segments,.entry-status-segments,.ledger-view-tabs,.type-pills,.wk-seg,.data-tabs,.bank-match-modes,.fas-type-row,.home-periods';
-  const memory = new Map(), watched = new Set(), details = new WeakMap();
-  let frame = 0;
+  const memory = new Map(), watched = new Set(), details = new WeakMap(), placedKeys = new WeakMap();
+  let frame = 0, lastContext = '';
   const reduced = () => document.body.classList.contains('fx-reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const context = () => `${currentAccountId}:${currentTab}:${showingAccountPicker?'picker':'page'}`;
   const queue = () => { if (!frame) frame=requestAnimationFrame(sync); };
   const resize = new ResizeObserver(queue);
   function watch(el) { if(!watched.has(el)){watched.add(el);resize.observe(el);} }
   function selected(el) {
     return el.matches('[aria-pressed="true"],[aria-selected="true"],.active,.fas-expense-active,.fas-income-active,.fas-transfer-active') || !!el.querySelector('input:checked');
   }
-  function place(host, item, key, className, inset=0) {
+  function place(host, item, key, className, selectedKey, animate, inset=0, scope=context()) {
     let thumb=[...host.children].find(el=>el.classList.contains(className));
-    const fresh=!thumb;
     if(!thumb) {thumb=document.createElement('span');thumb.className=className;thumb.setAttribute('aria-hidden','true');host.prepend(thumb);}
-    if(!item || !item.getClientRects().length) {thumb.style.opacity='0';return;}
-    const h=host.getBoundingClientRect(),b=item.getBoundingClientRect();
-    const pose={x:b.left-h.left+host.scrollLeft-host.clientLeft+inset,y:b.top-h.top+host.scrollTop-host.clientTop+inset,w:Math.max(0,b.width-inset*2),h:Math.max(0,b.height-inset*2)};
+    watch(host);
+    const known=placedKeys.has(thumb);
+    placedKeys.set(thumb,key);
+    const animations=thumb.getAnimations();
+    if(!item || !host.clientWidth || !host.clientHeight || !item.offsetWidth || !item.offsetHeight) {
+      animations.forEach(animation=>animation.cancel());thumb.style.opacity='0';memory.delete(key);return false;
+    }
+    // Local layout offsets exclude press/zoom/slide transforms. Screen-space
+    // rectangles made a moving ancestor distort the indicator's own geometry.
+    const pose={x:item.offsetLeft+inset,y:item.offsetTop+inset,w:Math.max(0,item.offsetWidth-inset*2),h:Math.max(0,item.offsetHeight-inset*2)};
+    pose.x=Math.max(0,Math.min(pose.x,host.clientWidth-pose.w));
+    pose.y=Math.max(0,Math.min(pose.y,host.clientHeight-pose.h));
     const before=memory.get(key);
+    const same=before && before.scope===scope && before.selected===selectedKey && ['x','y','w','h'].every(k=>Math.abs(before[k]-pose[k])<.1);
+    if(same && known && thumb.style.opacity==='1')return true;
+    const slide=animate && before && before.scope===scope && (before.selected!==selectedKey || (!known && before.visual)) && before.hostWidth===host.clientWidth && before.hostHeight===host.clientHeight && !reduced();
+    let from=before?.visual || before;
+    if(slide && animations.length) {
+      const style=getComputedStyle(thumb),matrix=new DOMMatrix(style.transform);
+      from={x:matrix.m41,y:matrix.m42,w:parseFloat(style.width),h:parseFloat(style.height)};
+    }
+    animations.forEach(animation=>animation.cancel());
     const transform=`translate(${pose.x}px,${pose.y}px)`;
     thumb.style.transform=transform;thumb.style.width=pose.w+'px';thumb.style.height=pose.h+'px';thumb.style.opacity='1';
-    if(fresh && before && !reduced() && (Math.abs(before.x-pose.x)>1 || Math.abs(before.y-pose.y)>1)) {
-      thumb.animate([{transform:`translate(${before.x}px,${before.y}px)`,width:before.w+'px',height:before.h+'px'},{transform,width:pose.w+'px',height:pose.h+'px'}],{duration:240,easing:'cubic-bezier(.2,.75,.25,1)'});
-    }
-    memory.set(key,pose);if(memory.size>128)memory.delete(memory.keys().next().value);
-    watch(host);
+    // A single animation owns motion. Initial placement, page entry, account
+    // changes and resizing snap to the correct box before it becomes visible.
+    if(slide)thumb.animate([{transform:`translate(${from.x}px,${from.y}px)`,width:from.w+'px',height:from.h+'px'},{transform,width:pose.w+'px',height:pose.h+'px'}],{duration:240,easing:'cubic-bezier(.2,.75,.25,1)'});
+    memory.set(key,{...pose,scope,selected:selectedKey,hostWidth:host.clientWidth,hostHeight:host.clientHeight});
+    if(memory.size>128)memory.delete(memory.keys().next().value);
+    return true;
   }
-  function sync() {
-    frame=0;
-    for(const el of watched)if(!el.isConnected){resize.unobserve(el);watched.delete(el);}
+  function navigation() {
     const nav=document.getElementById('dawg-bottom-nav');
-    if(nav) {
-      const item=showingAccountPicker?null:nav.querySelector(`.dawg-nav-btn[data-tab="${currentTab}"]`) || nav.querySelector('.dawg-nav-center-btn');
-      nav.querySelectorAll('.dawg-nav-btn').forEach(button=>{const active=button===item;if(button.classList.contains('halo-nav-current')!==active)button.classList.toggle('halo-nav-current',active);});
-      place(nav,item,'navigation','halo-nav-thumb',3);
-    }
-    // Outgoing transition panels contain inert HTML copies. Wait for the real
-    // incoming controls before measuring them or remembering a selection.
-    if(_slidePendingHTML)return;
-    document.querySelectorAll(groups).forEach((group,index)=>{
-      if(!group.getClientRects().length)return;
+    if(!nav)return;
+    const item=showingAccountPicker?null:nav.querySelector(`.dawg-nav-btn[data-tab="${currentTab}"]`) || nav.querySelector('.dawg-nav-center-btn');
+    nav.querySelectorAll('.dawg-nav-btn').forEach(button=>{const active=button===item;if(button.classList.contains('halo-nav-current')!==active)button.classList.toggle('halo-nav-current',active);});
+    // Navigation may glide between destinations, but never across accounts or
+    // from the hidden Accounts overview's uninitialized position.
+    place(nav,item,'navigation','halo-nav-thumb',item?.dataset.tab,true,3,`${currentAccountId}:${showingAccountPicker?'picker':'page'}`);
+  }
+  function controls(root, animate) {
+    root.querySelectorAll(groups).forEach((group,index)=>{
       const items=[...group.children].filter(el=>el.matches('button,label'));
       if(!items.length)return;
       if(!group.classList.contains('halo-group'))group.classList.add('halo-group');
       const item=items.find(selected);
       items.forEach(button=>{const active=button===item;if(button.classList.contains('halo-choice-active')!==active)button.classList.toggle('halo-choice-active',active);});
-      const key=`${currentAccountId}:${currentTab}:${group.id || group.className.replace(/halo-group/g,'').trim()}:${index}`;
-      place(group,item,key,'halo-selection');
+      const name=group.id || group.className.replace(/\bhalo-(?:group|ready)\b/g,'').trim();
+      const key=`${context()}:${name}:${index}`;
+      const ready=place(group,item,key,'halo-selection',items.indexOf(item),animate);
+      if(group.classList.contains('halo-ready')!==ready)group.classList.toggle('halo-ready',ready);
     });
-    document.querySelectorAll('.daily-page details,.overview-page details').forEach(el=>{
+    root.querySelectorAll('.daily-page details,.overview-page details').forEach(el=>{
       if(!el.matches('.ledger-row-actions,.row-actions') && !el.classList.contains('halo-disclosure'))el.classList.add('halo-disclosure');
     });
+  }
+  function capture(root) {
+    // Ledger redraws replace the tab nodes. Carry the current animated position,
+    // rather than its last destination, into the replacement controls.
+    root.querySelectorAll('.halo-selection').forEach(thumb=>{
+      const key=placedKeys.get(thumb),entry=memory.get(key);
+      if(!entry || !thumb.getAnimations().length)return;
+      const style=getComputedStyle(thumb),matrix=new DOMMatrix(style.transform);
+      entry.visual={x:matrix.m41,y:matrix.m42,w:parseFloat(style.width),h:parseFloat(style.height)};
+    });
+  }
+  function prepare(root) {
+    const scope=context(), animate=lastContext===scope;
+    navigation();controls(root,animate);lastContext=scope;
+  }
+  function sync() {
+    frame=0;
+    for(const el of watched)if(!el.isConnected){resize.unobserve(el);watched.delete(el);}
+    const scope=context(), animate=lastContext===scope;
+    navigation();
+    // Only the live incoming panel can change size during a slide. Its local
+    // offsets remain valid while the track moves; outgoing HTML stays untouched.
+    const incoming=document.querySelector('#main-content .page-slide-panel:not([aria-hidden="true"])');
+    if(_slidePendingHTML) {if(incoming)controls(incoming,animate);}
+    else controls(document,animate);
+    lastContext=scope;
   }
   // Animate native disclosures without replacing their summary, inputs, focus
   // order or toggle events. Reduced-motion users retain native instant toggles.
@@ -6275,7 +6311,7 @@ function _ensureHaloUI() {
   document.fonts?.ready.then(queue);
   const observer=new MutationObserver(queue);
   observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-pressed','aria-selected','open','disabled']});
-  _haloRuntime={queue};queue();
+  _haloRuntime={queue,prepare,capture};queue();
 }
 
 function render() {
@@ -6288,6 +6324,20 @@ function render() {
   _ensureHaloUI();
   main.dataset.page = showingAccountPicker ? 'wallet' : currentTab;
 
+  // Cancel any still-running slide cleanup from a previous transition.
+  // Restore the last incoming page before capturing/rendering the next one.
+  // Doing this after the new markup was written replaced the requested page.
+  if (_slideCleanupTimer) {
+    clearTimeout(_slideCleanupTimer);
+    _slideCleanupTimer = null;
+    if (_slidePendingHTML !== null) {
+      const _m = document.getElementById('main-content');
+      if (_m) { _m.style.overflow = ''; _m.innerHTML = _slidePendingHTML; }
+      _slidePendingHTML = null;
+    }
+  }
+
+  _haloRuntime.capture(main);
   // Capture old content + transition type BEFORE overwriting innerHTML
   const _oldHTML   = main ? main.innerHTML : '';
   const _transType = _pageTransition;
@@ -6296,6 +6346,7 @@ function render() {
     appEl?.classList.add('picker-mode');
     main.innerHTML = renderAccountPicker();
     main.firstElementChild?.classList.add('daily-page');
+    _haloRuntime.prepare(main);
     _applyPageTransition(main, _oldHTML, _transType);
     document.querySelectorAll('.acct-row').forEach(tile => {
       tile.addEventListener('click', async () => {
@@ -6360,6 +6411,7 @@ function render() {
       surface.insertAdjacentHTML('afterbegin', `<header class="daily-page-heading"><h1 class="page-title">${_escHtml(title)}</h1><p class="page-sub">${subtitle}</p></header>`);
     }
   }
+  _haloRuntime.prepare(main);
   _applyPageTransition(main, _oldHTML, _transType);
   if (!_slidePendingHTML) attachHandlers(); // slide transition calls attachHandlers() in its own cleanup; skip here to avoid attaching twice
   updateBillBadge();

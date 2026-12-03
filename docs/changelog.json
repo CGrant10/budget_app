@@ -1,5 +1,15 @@
 [
  {
+  "version": "5.79.1",
+  "date": "2026-12-02",
+  "changes": [
+   "Page controls now receive their Soft Halo styling before the incoming page is painted, eliminating the delayed selected-color change after navigation.",
+   "Ledger selections use one animation and continue from their current visual position when tapped rapidly. Layout offsets keep the highlight aligned during press, zoom, slide and resize effects.",
+   "The navigation highlight appears in place when an account opens from the account chooser, rather than animating from an uninitialized corner or another account’s position.",
+   "Sliding pages keep the same responsive padding and width as settled pages. Interrupted navigation is canceled before rendering its replacement so a previous page cannot overwrite the newly selected destination."
+  ]
+ },
+ {
   "version": "5.79.0",
   "date": "2026-12-02",
   "changes": [

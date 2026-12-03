@@ -9133,7 +9133,8 @@ body.amounts-hidden .review-card h2 { filter: blur(6px); user-select: none; }
 }
 
 /* Daily Snapshot: the selected flat overview, with a live local balance graph. */
-#app.dawg-mode #main-content > .overview-page { width: 100%; max-width: 960px; }
+#app.dawg-mode #main-content > .overview-page,
+#app.dawg-mode #main-content .page-slide-panel > .overview-page { width: 100%; max-width: 960px; }
 .overview-page { display: flex; flex-direction: column; padding: 14px 18px 12px; }
 .overview-page *, .overview-page *::before, .overview-page *::after { box-sizing: border-box; }
 .overview-heading, .overview-identity, .overview-section-heading, .overview-activity-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
@@ -9242,7 +9243,8 @@ body.amounts-hidden .overview-spark-plot { filter: blur(6px); }
 
 /* Daily UI: the approved Home language extended to every working page. */
 #app.daily-ui { --glass-bg: var(--card); --glass-border: var(--border); --shadow-card: none; }
-#app.daily-ui #main-content > .daily-page:not(.daily-wallet) { width: 100%; max-width: 960px; margin-inline: auto; padding: 14px 18px 24px; }
+#app.daily-ui #main-content > .daily-page:not(.daily-wallet),
+#app.daily-ui #main-content .page-slide-panel > .daily-page:not(.daily-wallet) { width: 100%; max-width: 960px; margin-inline: auto; padding: 14px 18px 24px; }
 #app.daily-ui .daily-page { min-width: 0; }
 #app.daily-ui .daily-page .page-title { margin: 0 0 6px; padding: 0; border: 0; border-radius: 0; font-family: var(--font-body); font-size: 1.25rem; font-weight: 750; line-height: 1.35; letter-spacing: -.035em; color: var(--text); }
 #app.daily-ui .daily-page .page-title::after { display: none; }
@@ -9363,13 +9365,15 @@ body.amounts-hidden .overview-spark-plot { filter: blur(6px); }
 .daily-icon-wallet { --overview-icon: url('./icons/phosphor/wallet.svg'); }
 .daily-icon-chart-line-up { --overview-icon: url('./icons/phosphor/chart-line-up.svg'); }
 @media (min-width: 760px) {
-  #app.daily-ui #main-content > .daily-page:not(.daily-wallet) { padding: 28px 28px 24px; }
+  #app.daily-ui #main-content > .daily-page:not(.daily-wallet),
+#app.daily-ui #main-content .page-slide-panel > .daily-page:not(.daily-wallet) { padding: 28px 28px 24px; }
   #app.daily-ui .daily-page .page-title { font-size: 1.5rem; }
   #app.daily-ui .daily-wallet { padding: 28px 28px 0; }
   #app.daily-ui .daily-page .cards-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 @media (max-width: 359px) {
-  #app.daily-ui #main-content > .daily-page:not(.daily-wallet) { padding-inline: 14px; }
+  #app.daily-ui #main-content > .daily-page:not(.daily-wallet),
+#app.daily-ui #main-content .page-slide-panel > .daily-page:not(.daily-wallet) { padding-inline: 14px; }
   #app.daily-ui .daily-wallet { padding-inline: 14px; }
   .daily-account-row { gap: 8px; }
   .daily-account-icon { flex-basis: 28px; width: 28px; height: 28px; }
@@ -9886,7 +9890,7 @@ body :is(.btn-primary,.acct-qa-btn,.fas-submit-btn,.btn-accent,.ie-save,.bank-ma
 .overview-limit.is-over .overview-meter i { background: var(--danger); }
 /* One measured decorative thumb follows the existing active/checked control. */
 .halo-group { position: relative; isolation: isolate; min-width: 0; max-width: 100%; box-sizing: border-box; gap: 0 !important; padding: 2px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
-.halo-selection, .halo-nav-thumb { position: absolute; z-index: 0; left: 0; top: 0; pointer-events: none; box-sizing: border-box; border: 1px solid var(--halo-rim); border-radius: 11px; background: var(--halo-track-fill); box-shadow: inset 0 1px 2px color-mix(in srgb,var(--accent) 40%,transparent),0 0 8px var(--halo-glow); transition: transform 240ms cubic-bezier(.2,.75,.25,1),width 240ms cubic-bezier(.2,.75,.25,1),height 240ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease; }
+.halo-selection, .halo-nav-thumb { position: absolute; z-index: 0; left: 0; top: 0; pointer-events: none; box-sizing: border-box; border: 1px solid var(--halo-rim); border-radius: 11px; background: var(--halo-track-fill); box-shadow: inset 0 1px 2px color-mix(in srgb,var(--accent) 40%,transparent),0 0 8px var(--halo-glow); opacity: 0; transition: none; }
 body .halo-group > :is(button,label),
 #app.daily-ui .daily-page .halo-group > :is(button,label),
 #app.daily-ui .entry-form .halo-group > label {
@@ -9927,3 +9931,8 @@ body.fx-reduced :is(.halo-selection,.halo-nav-thumb) { transition: none; }
 #app.daily-ui .daily-page .acct-settings-card:not(.acct-card-collapsed) .acct-card-header { padding-inline: 0; }
 
 @container (max-width: 17rem) { .halo-group.fas-type-row > button { flex-basis: 100%; } }
+
+/* Hidden/unmeasured controls use the same theme fill until their thumb is ready. */
+body .halo-group:not(.halo-ready) > .halo-choice-active,
+#app.daily-ui .daily-page .halo-group:not(.halo-ready) > .halo-choice-active,
+#app.daily-ui .entry-form .halo-group:not(.halo-ready) > .halo-choice-active { background: var(--halo-track-fill) !important; border-color: var(--halo-rim) !important; }

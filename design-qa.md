@@ -1,3 +1,39 @@
+# Soft Halo motion fixes — v5.79.1
+
+final result: passed
+
+## Reproduced regressions
+
+- **P1: delayed selected-color change on page entry.** The incoming page used legacy control styling until slide cleanup initialized the shared highlight. The fix prepares controls synchronously before constructing the transition, with a theme-matched fallback for initially hidden controls.
+- **P1: Ledger highlight jumps.** Screen-space measurements included press/zoom/slide transforms; transition wrappers also bypassed the normal page padding rules. CSS transitions and replacement-node animations competed, and quick reversals restarted from the last destination. The fix uses local layout offsets, consistent panel dimensions, one animation owner and the current visual position across redraws.
+- **P1: account-opening highlight flies across the navigation.** Cold launch through the account chooser created a hidden indicator without an initial position. When navigation reappeared, it interpolated from its default corner. Initial, hidden and account-change placements now snap into the correct bounds before becoming visible; normal tab-to-tab gliding remains.
+- **P1: rapid navigation restores the wrong page.** Canceling an interrupted slide after writing replacement markup could overwrite the new destination with the old cached page. Cancellation now occurs before capture/render. Outgoing copies are inert and hidden from assistive technology.
+
+## Verification and evidence
+
+Browser evidence and scripts are in `/workspace/setup-audit/halo-fix-5791/`. The baseline was commit `d241598`; first entry had no prepared Ledger thumb during the slide, and the cold navigation thumb visibly traveled from x=0 to its Home position. Post-fix frame records show an aligned, opaque highlight on the first visible frame.
+
+- `motion-results.json`: **37 normal-motion entries**, covering all 28 themes plus Ledger/Quiet/Grid skins on Gengar, Bears and Light. Each entry samples actual animation frames. The highlight is prepared from the first frame, retains one background through the transition, and stays aligned to the selected control.
+- Rapid Ledger reversals preserve the current animated position, use at most one animation, settle correctly and leave transactions unchanged. Rapid Add → Ledger → Weekly navigation displays the requested Weekly page. Resizing during page entry and selection preserves alignment. Reduced motion remains instant.
+- `cold-after-results.json`: **nine cold-start account chooser combinations** across Bears/Gengar/Light and 320/390/1440 widths. The Home indicator is fully visible in place on its first frame, stays inside the viewport and does not run an entry animation. Account cash/history is not modified by highlighting.
+- Quick-entry mode changes, Close focus, no automatic input focus and inert-state cleanup still pass.
+- All **14 Node regression suites** pass, covering money calculations, accounts, backups, recurring entries, pending purchases, bills, bank matching and theme contrast.
+- A fresh **v5.79.1 offline cache** passes shared selections, manual category entry, Ledger edits, Settings expansion, quick income entry, navigation and saved balance/transaction persistence after reload.
+- JavaScript syntax, whitespace, version/changelog and service-worker cache metadata agree on v5.79.1.
+
+These checks use headless Chromium with animations enabled; the prior static/reduced-motion layout sweep alone did not exercise these failures. Physical-phone motion remains a follow-up check. The approved design, palette and financial behavior are preserved.
+
+## Implementation checklist
+
+- [x] Initialize styles/geometry before the incoming page is painted.
+- [x] Measure local layout and keep responsive styles inside transition panels.
+- [x] Use one animation and preserve live position when replacing controls.
+- [x] Snap initial/account-change navigation placement.
+- [x] Cancel interrupted navigation before rendering its replacement.
+- [x] Verify normal/reduced motion, cold account selection and offline behavior.
+
+---
+
 # App-wide Soft Halo — v5.79.0
 
 final result: passed
