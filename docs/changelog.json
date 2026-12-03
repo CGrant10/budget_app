@@ -1,5 +1,15 @@
 [
  {
+  "version": "5.78.0",
+  "date": "2026-12-02",
+  "changes": [
+   "Bills follows the selected Soft Halo mockup: a softly lit List/Calendar control, a sliding selection indicator, compact bill rows and an illuminated inline disclosure for category, schedule and payment actions.",
+   "Tap a bill or its chevron to expand details. Only one bill opens at a time; opening and closing are visual-only and stay scoped to the selected account and month. Mark paid moves into the open details without duplicating its action.",
+   "List/Calendar switching retains the control and open bill so the highlight can glide and the content can slide. Your view choice is remembered. Both the app’s Reduce motion setting and the operating system’s preference are respected.",
+   "Payment, cash deduction, reversal and scheduled occurrence history keep their existing behavior. Edit bill opens the existing form, with Delete inside editing. Theme-matched gradients retain readable labels, and the selected Bills navigation destination gets a subtle halo."
+  ]
+ },
+ {
   "version": "5.77.0",
   "date": "2026-12-02",
   "changes": [

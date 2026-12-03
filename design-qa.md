@@ -1,3 +1,57 @@
+# Soft Halo Bills — v5.78.0
+
+final result: passed
+
+## Comparison target and evidence
+
+The selected target is **the third displayed image in the latest same-page Bills ideation set**, Soft Halo: `/workspace/generated_images/exec-6199ff41-0885-4e97-afab-e245fd744506.png`. This replaces the earlier three-page comparison. The production app is implemented in `docs/`; no separate prototype or new backend was created.
+
+- Source pixels: 852 × 1846. Normalized to the requested 390 × 844 CSS viewport for comparison.
+- Browser capture: 390 × 844, deviceScaleFactor 1, Gengar theme, no skin, December 2, 2026 in America/Chicago, List selected, Rent expanded. The fixed date preserves the mock’s Tomorrow state.
+- Final implementation: `/workspace/setup-audit/halo-5780/final-reference-state.png`.
+- Full comparison in one input: `/workspace/setup-audit/halo-5780/compare-final.png`, source left and browser render right.
+- Focused tab/disclosure/action comparison in one input: `/workspace/setup-audit/halo-5780/compare-controls-final.png`.
+- Theme, closed/calendar, large text, desktop, empty, customized navigation and long-name captures are in `/workspace/setup-audit/halo-5780/`.
+
+## Findings and comparison history
+
+1. First comparison found P2 layout drift: excessive header/summary spacing and oversized bill rows pushed content below its intended position. Add bill also showed an undefined icon token, and the existing generic button selector overrode the main action’s gradient.
+2. Fixed the icon using the existing vendored Phosphor library, adjusted spacing/row density, and corrected action styling specificity. The final screenshot was recaptured and compared with the source in full and focused views. The soft rim, open bill, shared gradient selection, payment action and navigation treatment now follow the selected direction.
+3. Theme review found muddy gradients when unrelated secondary palette colors were combined. Both gradient endpoints now derive from the theme’s action hue, with contrast-safe white labels. Bears uses orange, Light green, and Gengar violet. These changes were recaptured and all theme states checked again.
+
+No actionable P0/P1/P2 findings remain. Intentional production constraints: the existing app header, theme fonts and supplied mascots remain; interactive controls retain at least 44px height, giving the open row and list slightly more height than the image’s smaller controls. Glow is restrained, and secondary actions stay legible rather than reproducing every raster lighting detail. The open row defaults to closed for compact everyday use; the comparison capture explicitly opens Rent.
+
+## Required fidelity surfaces
+
+- **Fonts/typography:** the source’s rounded sans hierarchy is carried through the app’s existing Outfit/theme preference. Bills heading, smaller meta text and aligned tabular amounts retain clear hierarchy. Bears/System and user font overrides remain supported. Large text stacks facts and actions without horizontal overflow.
+- **Spacing/layout:** same section order, month navigation, three totals, List/Calendar control, expanded Rent facts/actions, compact remaining bills and bottom navigation. Existing 44px targets are preserved. The expanded row is 172px and ordinary rows about 59px in the reference fixture.
+- **Colors/tokens:** fills, rims and glow follow the active theme. Gradient action endpoints preserve at least 5:1 and 6.8:1 white-label contrast; existing theme ink tokens are used for due badges. Light skins retain dark foregrounds and subtle tinted surfaces.
+- **Image quality/assets:** existing real Gengar/team/dog assets remain, with their transparency and scale preserved. House and caret are original, unmodified Phosphor regular SVGs, vendored and precached with the existing icon set. Gradients are functional UI styling requested by the user, not substitutes for image assets.
+- **Copy/content:** same Bills title, subtitle, month, totals, category/schedule facts and payment/edit actions. Tomorrow is limited to a bill due the next day in the current month. Paid, cash-not-logged, linked-account and non-due states use existing financial data.
+
+## Functional verification
+
+- All 14 Node regression suites passed; theme tests additionally verify both gradient endpoints across palettes and custom color extremes. Theme checks were rerun after the hue refinement.
+- Browser workflows passed: keyboard expansion/collapse, one open row at a time, inert closed controls, moving one payment button between header and details, persistent List/Calendar selection without replacing its track, calendar day actions, mark-paid-only, cash deduction and reversal, edit/save/cancel, saved past amounts, annual bill creation/deletion, and account/month disclosure isolation.
+- Motion checks passed with normal animation, the app’s Reduce motion setting, and OS reduced motion. Calendar switching animates the persistent indicator and content; disclosures expand inline without financial mutations.
+- 681 layout states passed with no console errors: 28 themes × four skins × two widths × closed/expanded/calendar; plus large text, desktop and long names/amounts. Additional checks cover empty Bills, non-due annual schedules, and a customized nav containing Bills without a duplicate Home halo.
+- Offline checks passed with a fresh v5.78.0 shell and icon cache: disclosure, mark-paid-only/reversal, unchanged account cash, calendar choice and reload persistence.
+- JavaScript syntax and whitespace checks pass. App, changelog, version.txt and service-worker cache agree on v5.78.0.
+
+## Open questions
+
+None blocking. Browser tests use headless Chromium; physical-device animation performance remains a follow-up check.
+
+## Implementation checklist
+
+- [x] Selected reference resolved and inspected.
+- [x] Theme-aware Soft Halo control, disclosure, primary action and navigation implemented.
+- [x] Existing payment/history behavior preserved and tested.
+- [x] Full and focused comparison performed after fixes.
+- [x] Responsive, reduced-motion, theme and offline checks completed.
+
+---
+
 # Dashboard month browsing and everyday forms — v5.77.0
 
 final result: passed

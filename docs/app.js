@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.77.0';
+const VERSION = '5.78.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -1721,6 +1721,8 @@ function _stampInkTokens() {
     if (!fill) continue;
     document.documentElement.style.setProperty(token, _inkOn(fill, preferred));
   }
+  document.documentElement.style.setProperty('--halo-fill-start', _shiftToContrast(action, '#ffffff', 5));
+  document.documentElement.style.setProperty('--halo-fill-end', _shiftToContrast(action, '#ffffff', 6.8));
   _stampButtonFill();
 }
 
@@ -4640,6 +4642,7 @@ let ledgerTypeFilter = 'all';
 let ledgerStatusFilter = 'all';
 let ledgerView = 'transactions';   // 'transactions' (non-bill) | 'bills'
 let billsMonth = localMonthKey();   // YYYY-MM shown on the Bills page
+let _billDetailOpen = null;          // UI-only: selected account/month/bill disclosure
 let ledgerCatFilter = '';
 let ledgerDateFrom = '';
 let ledgerDateTo = '';
@@ -9435,10 +9438,22 @@ function renderBills() {
     const linkName = state.accounts.find(a=>a.id===b.linkedAccountId)?.name;
     const frequency = b.frequency || 'monthly';
     const anchor = b.startDate || date || today();
-    return `<article class="bill-card${paid && date ? ' bill-card-paid':''}" data-bill-index="${i}">
-      <div class="bill-card-main"><span class="cat-dot" style="background:${catColor(b.category,'#9896a4')}"></span><div class="bill-card-info"><div class="bill-card-name">${_escHtml(b.name)}</div><div class="bill-card-meta">${date ? new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}) : _escHtml(b.startDate || 'day '+b.dueDay)}${frequency!=='monthly' ? ' · '+_escHtml(billScheduleLabel(b)) : ''}${linkName ? ' · '+_escHtml(linkName) : ''}</div></div><div class="bill-card-right"><div class="bill-card-amt">${Number.isFinite(amount)?fmt(amount):'Review amount'}</div>${date ? billBadgeHtml(b,m,isCurMonth) : '<span class="bill-badge">Not due this month</span>'}</div></div>
-      <div class="bill-card-actions">${date && !paid ? `<button type="button" class="btn-xs bill-paid-btn" data-idx="${i}" data-paid="false">Mark paid</button>`:''}<details class="row-actions"><summary aria-label="Actions for ${_escHtml(b.name)}">⋯</summary><div>${date && paid ? `<button type="button" class="btn-xs bill-paid-btn bill-unpaid-btn" data-idx="${i}" data-paid="true">Mark unpaid</button>${!deducted ? `<button type="button" class="btn-xs bill-deduct-btn" data-idx="${i}">Deduct cash</button>`:''}`:''}<button type="button" class="btn-xs bill-edit-btn" data-idx="${i}">Edit</button><button type="button" class="btn-xs btn-danger bill-delete-btn" data-idx="${i}">Delete</button></div></details></div>
-      ${date && paid ? `<p class="bill-deduct-note ${deducted?'is-deducted':'not-deducted'}">${deducted ? `${fmt(amount)} deducted from cash` : 'Cash expense not logged here'}</p>`:''}
+    const detailKey = `${currentAccountId}:${m}:${b.id ?? 'legacy-'+i+'-'+b.name}`;
+    const expanded = _billDetailOpen === detailKey;
+    const primary = date ? `<button type="button" class="btn-xs bill-paid-btn${paid?' bill-unpaid-btn':''}" data-idx="${i}" data-paid="${paid}">${paid?'Mark unpaid':'Mark paid'}</button>` : '';
+    const days = date ? billDaysUntil(b,m) : null;
+    const badge = paid ? '<span class="bill-badge paid">Paid</span>' : date && isCurMonth && days === 1 ? '<span class="bill-badge due-soon">Tomorrow</span>' : date ? billBadgeHtml(b,m,isCurMonth) : '<span class="bill-badge">Not due this month</span>';
+    return `<article class="bill-card bill-halo-row${paid && date ? ' bill-card-paid':''}${expanded?' is-expanded':''}" data-bill-index="${i}" data-bill-key="${_escHtml(detailKey)}">
+      <button type="button" class="bill-card-main bill-summary-toggle" data-bill-toggle="${i}" aria-expanded="${expanded}" aria-controls="bill-details-${i}" aria-label="${expanded?'Collapse':'Expand'} ${_escHtml(b.name)} details">
+        <span class="cat-dot" style="background:${catColor(b.category,'#9896a4')}"></span><span class="bill-card-info"><span class="bill-card-name">${_escHtml(b.name)}</span><span class="bill-card-meta">${date ? new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}) : _escHtml(b.startDate || 'day '+b.dueDay)}${badge}</span></span><span class="bill-card-right"><span class="bill-card-amt">${Number.isFinite(amount)?fmt(amount):'Review amount'}</span></span>
+      </button>
+      <div class="bill-card-actions">${!expanded && !paid ? primary : ''}<button type="button" class="bill-disclosure" data-bill-toggle="${i}" aria-expanded="${expanded}" aria-controls="bill-details-${i}" aria-label="${expanded?'Collapse':'Expand'} ${_escHtml(b.name)} details"><span class="overview-icon overview-icon-caret-right" aria-hidden="true"></span></button></div>
+      <div class="bill-reveal" id="bill-details-${i}" aria-hidden="${!expanded}"${expanded?'':' inert'}><div class="bill-reveal-clip"><div class="bill-reveal-body">
+        <div class="bill-detail-facts"><div><span class="overview-icon overview-icon-house" aria-hidden="true"></span><span><small>Category</small><strong>${_escHtml(b.category || 'Other')}</strong></span></div><div><span class="overview-icon overview-icon-calendar-blank" aria-hidden="true"></span><span><small>Schedule</small><strong>${_escHtml(billScheduleLabel(b))}</strong></span></div></div>
+        ${linkName ? `<p class="bill-detail-link">Pays ${_escHtml(linkName)}</p>` : ''}
+        ${date && paid ? `<p class="bill-deduct-note ${deducted?'is-deducted':'not-deducted'}">${deducted ? `${fmt(amount)} deducted from cash` : 'Cash expense not logged here'}</p>`:''}
+        <div class="bill-detail-actions"><div class="bill-detail-primary">${expanded || paid ? primary : ''}</div><button type="button" class="btn-xs bill-edit-btn" data-idx="${i}">Edit bill</button></div>
+        ${date && paid && !deducted ? `<button type="button" class="btn-xs bill-deduct-btn" data-idx="${i}">Deduct cash</button>`:''}
       <div class="bill-edit-form" id="bill-edit-${i}" style="display:none">
         <label class="form-label" for="bill-edit-name-${i}">Bill name</label><input id="bill-edit-name-${i}" class="form-input bill-edit-name" value="${_escHtml(b.name)}">
         <label class="form-label" for="bill-edit-amount-${i}">Scheduled amount ($)</label><input id="bill-edit-amount-${i}" class="form-input bill-edit-amount" type="number" value="${_escHtml(String(b.amount ?? ''))}" step="0.01" min="0.01" inputmode="decimal">
@@ -9447,8 +9462,8 @@ function renderBills() {
         <label class="bill-schedule-date"${frequency==='monthly'?' hidden':''}>${frequency==='once'?'Due date':'First due date'}<input class="form-input bill-edit-date" type="date" value="${_escHtml(anchor)}"></label>
         <label class="form-label" for="bill-edit-cat-${i}">Category</label><select id="bill-edit-cat-${i}" class="form-input bill-edit-cat">${getCategories().map(c=>`<option${c===b.category?' selected':''}>${_escHtml(c)}</option>`).join('')}</select>
         ${debtAccts.length ? `<label class="form-label" for="bill-edit-link-${i}">Pays a loan or card (optional)</label><select id="bill-edit-link-${i}" class="form-input bill-link-select" data-idx="${i}">${linkOpts(b.linkedAccountId)}</select><p class="code-hint">Changing the link updates its recorded loan payments.</p>`:''}
-        <p class="code-hint">Changes apply to unrecorded occurrences. Recorded payments keep their original dates and amounts.</p><div class="bill-edit-actions"><button type="button" class="btn-sm bill-edit-save" data-idx="${i}">Save changes</button><button type="button" class="btn-xs bill-edit-cancel" data-idx="${i}">Cancel</button></div>
-      </div></article>`;
+        <p class="code-hint">Changes apply to unrecorded occurrences. Recorded payments keep their original dates and amounts.</p><div class="bill-edit-actions"><button type="button" class="btn-sm bill-edit-save" data-idx="${i}">Save changes</button><button type="button" class="btn-xs bill-edit-cancel" data-idx="${i}">Cancel</button><button type="button" class="btn-xs btn-danger bill-delete-btn" data-idx="${i}">Delete bill</button></div>
+      </div></div></div></div></article>`;
   };
   const scheduled = state.bills.map((b,i)=>({b,i,date:billOccurrenceDate(b,m)})).filter(row=>row.date).sort((a,b)=>Number(isBillPaidFor(a.b,m))-Number(isBillPaidFor(b.b,m)) || a.date.localeCompare(b.date) || a.i-b.i);
   const other = state.bills.map((b,i)=>({b,i})).filter(({b})=>!billOccurrenceDate(b,m));
@@ -9462,13 +9477,13 @@ function renderBills() {
     const status=!rows.length?'':rows.every(row=>isBillPaidFor(row.b,m))?'bill-paid':date<today()?'bill-overdue':'bill-soon';
     cells+=`<div class="bcal-cell ${date===today()?'today':''} ${status}" data-day="${day}"${rows.length?` role="button" tabindex="0" aria-label="${date}, ${rows.length} bill${rows.length===1?'':'s'}"`:''}><span class="bcal-num">${day}</span>${rows.length?'<span class="bcal-dot"></span>':''}</div>`;
   }
-  return `<div class="page bills-page"><h1 class="page-title">Bills</h1><p class="page-sub">What’s due, what’s paid, and what’s next</p>
+  return `<div class="page bills-page"><h1 class="page-title">Bills</h1><p class="page-sub">What’s due and what’s paid.</p>
     <div class="bills-month-nav"><button type="button" class="bills-month-arrow" id="bills-month-prev" aria-label="Previous month">‹</button><div class="bills-month-label">${monthKeyLabel(m)}${isCurMonth?'':' <button type="button" class="bills-month-today" id="bills-month-today">Today</button>'}</div><button type="button" class="bills-month-arrow" id="bills-month-next" aria-label="Next month">›</button></div>
     <div class="bills-sum3"><div class="bsum-blk"><span class="bsum-k">Total due</span><strong class="bsum-v">${fmt(total)}</strong></div><div class="bsum-blk"><span class="bsum-k">Remaining</span><strong id="bills-still-due" class="bsum-v">${fmt(unpaid)}</strong></div><div class="bsum-blk"><span class="bsum-k">Paid</span><strong id="bills-paid-total" class="bsum-v">${fmt(Math.max(0,total-unpaid))}</strong></div></div>
-    <div class="bills-view-options" role="group" aria-label="Bill view"><button type="button" data-bills-view="list" aria-pressed="${!calendar}">List</button><button type="button" data-bills-view="calendar" aria-pressed="${calendar}">Calendar</button><button type="button" id="bill-create-open">+ Add bill</button></div>
-    ${calendar?`<div class="bill-cal"><div class="bcal-grid" id="bcal-grid">${dayHeaders}${cells}</div><div id="bcal-day-detail" class="bcal-day-detail" style="display:none"></div><div class="bcal-legend3"><span><i class="lg-paid"></i>Paid</span><span><i class="lg-soon"></i>Due</span><span><i class="lg-over"></i>Overdue</span></div></div>`:''}
+    <div class="bills-view-options"><div class="bills-view-track" role="group" aria-label="Bill view" data-calendar="${calendar}"><span class="bills-view-thumb" aria-hidden="true"></span><button type="button" data-bills-view="list" aria-pressed="${!calendar}">List</button><button type="button" data-bills-view="calendar" aria-pressed="${calendar}">Calendar</button></div><button type="button" id="bill-create-open"><span class="overview-icon overview-icon-plus" aria-hidden="true"></span> Add bill</button></div>
+    <div id="bills-view-content"><div class="bill-cal bills-calendar-pane"${calendar?'':' hidden'}><div class="bcal-grid" id="bcal-grid">${dayHeaders}${cells}</div><div id="bcal-day-detail" class="bcal-day-detail" style="display:none"></div><div class="bcal-legend3"><span><i class="lg-paid"></i>Paid</span><span><i class="lg-soon"></i>Due</span><span><i class="lg-over"></i>Overdue</span></div></div>
     <div class="bills-list">${scheduled.length?scheduled.map(({b,i})=>billRow(b,i)).join(''):'<div class="overview-empty"><p>No bills due this month.</p><span>Add a bill or review your other schedules below.</span></div>'}</div>
-    ${other.length?`<details class="bill-other-schedules"><summary>Other schedules (${other.length})</summary>${other.map(({b,i})=>billRow(b,i)).join('')}</details>`:''}
+    </div>${other.length?`<details class="bill-other-schedules"><summary>Other schedules (${other.length})</summary>${other.map(({b,i})=>billRow(b,i)).join('')}</details>`:''}
     <details class="bill-create" id="bill-create"${state.bills.length?'':' open'}><summary>Add a bill</summary><div class="form-card">
       <label class="form-label" for="bill-name">Bill name</label><input id="bill-name" class="form-input" placeholder="e.g. Insurance">
       <label class="form-label" for="bill-amount">Amount ($)</label><input id="bill-amount" class="form-input" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00">
@@ -9493,12 +9508,45 @@ function refreshBillsView(billIndex) {
   if (main) main.scrollTop = scroll;
   const focus = day
     ? document.querySelector(`#bcal-day-detail [data-bidx="${billIndex}"]`)
-    : document.querySelector(`.bill-card[data-bill-index="${billIndex}"] .bill-card-actions > .bill-paid-btn`) || document.querySelector(`.bill-card[data-bill-index="${billIndex}"] .row-actions > summary`);
+    : document.querySelector(`.bill-card[data-bill-index="${billIndex}"] .bill-card-actions > .bill-paid-btn`) || document.querySelector(`.bill-card[data-bill-index="${billIndex}"].is-expanded .bill-paid-btn`) || document.querySelector(`.bill-card[data-bill-index="${billIndex}"] .bill-summary-toggle`);
   focus?.focus({ preventScroll: true });
 }
 
 function attachBills() {
-  document.querySelectorAll('[data-bills-view]').forEach(button=>button.addEventListener('click',()=>{const settings=loadSettings();settings.billsView=button.dataset.billsView;saveSettings(settings);render();}));
+  const setExpanded = (card, open) => {
+    card.classList.toggle('is-expanded',open);
+    card.querySelectorAll('[data-bill-toggle]').forEach(button=>{
+      button.setAttribute('aria-expanded',String(open));
+      button.setAttribute('aria-label',(open?'Collapse':'Expand')+' '+state.bills[Number(card.dataset.billIndex)].name+' details');
+    });
+    const panel=card.querySelector('.bill-reveal');
+    if(!open && panel.contains(document.activeElement))card.querySelector('.bill-summary-toggle').focus({preventScroll:true});
+    panel.inert=!open; panel.setAttribute('aria-hidden',String(!open));
+    const pay=card.querySelector('.bill-paid-btn');
+    if(pay && pay.dataset.paid==='false') {
+      if(open)card.querySelector('.bill-detail-primary').append(pay);
+      else card.querySelector('.bill-card-actions').prepend(pay);
+    }
+  };
+  document.querySelectorAll('[data-bill-toggle]').forEach(button=>button.addEventListener('click',()=>{
+    const card=button.closest('.bill-card'), open=!card.classList.contains('is-expanded');
+    document.querySelectorAll('.bill-halo-row.is-expanded').forEach(other=>{if(other!==card)setExpanded(other,false);});
+    setExpanded(card,open);_billDetailOpen=open?card.dataset.billKey:null;
+  }));
+  document.querySelectorAll('[data-bills-view]').forEach(button=>button.addEventListener('click',()=>{
+    const calendar=button.dataset.billsView==='calendar';
+    const track=document.querySelector('.bills-view-track');
+    if(track.dataset.calendar===String(calendar))return;
+    const settings=loadSettings();settings.billsView=calendar?'calendar':'list';saveSettings(settings);
+    track.dataset.calendar=String(calendar);
+    track.querySelectorAll('button').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
+    document.querySelector('.bills-calendar-pane').hidden=!calendar;
+    if(!settings.reduceFx && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const content=document.getElementById('bills-view-content');
+      content.getAnimations().forEach(animation=>animation.cancel());
+      content.animate([{opacity:.6,transform:`translateX(${calendar?10:-10}px)`},{opacity:1,transform:'translateX(0)'}],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'});
+    }
+  }));
   document.getElementById('bill-create-open')?.addEventListener('click',()=>{const form=document.getElementById('bill-create');form.open=true;document.getElementById('bill-name').focus();});
   document.querySelectorAll('#bill-frequency,.bill-edit-frequency').forEach(select=>select.addEventListener('change',()=>{
     const form=select.closest('.bill-edit-form') || document.getElementById('bill-create');
@@ -9645,7 +9693,7 @@ function attachBills() {
     btn.addEventListener('click', () => {
       const i = parseInt(btn.dataset.idx);
       const form = document.getElementById(`bill-edit-${i}`);
-      if (form) form.style.display = 'none';
+      if (form) {form.style.display='none';form.closest('.bill-card').querySelector('.bill-edit-btn')?.focus({preventScroll:true});}
     });
   });
   document.querySelectorAll('.bill-edit-save').forEach(btn => {

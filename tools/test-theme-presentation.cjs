@@ -22,11 +22,13 @@ for (const [key,theme] of Object.entries(themes)) {
   const fill=theme.action||accent;
   const ink=context._inkOn(fill,context._inkOn(accent,theme.bg));
   assert(context._contrast(ink,fill)>=4.5,key+' action ink');
+  for(const [color,target] of [[fill,5],[fill,6.8]]) assert(context._contrast('#ffffff',context._shiftToContrast(color,'#ffffff',target))>=target,key+' halo gradient ink');
 }
 for (const backgrounds of [['#111112','#1a1a1b','#242425','#1e1e1f'],['#fbfaf7','#ffffff','#f2f0ea','#ffffff']]) {
   for (const raw of ['#000000','#ffffff','#ffff00','#ff00ff','#777777','#1742a4']) {
     const color=context.readableThemeColor(raw,backgrounds);
     for(const bg of backgrounds)assert(context._contrast(color,bg)>=4.5,raw+' custom accent');
+    assert(context._contrast('#ffffff',context._shiftToContrast(raw,'#ffffff',5))>=5,raw+' custom halo fill');
   }
 }
 assert.equal(context.themeFontPreference({}),'theme');

@@ -1,4 +1,4 @@
-const CACHE      = "slawminyaw-v5770";
+const CACHE      = "slawminyaw-v5780";
 const FONT_CACHE = "slawminyaw-fonts-v1";
 const CDN_CACHE  = "slawminyaw-cdn-v1";
 const ASSETS = [
@@ -40,7 +40,9 @@ const ASSETS = [
   "./icons/phosphor/shopping-cart.svg",
   "./icons/phosphor/gas-pump.svg",
   "./icons/phosphor/wifi-high.svg",
-  "./icons/phosphor/car.svg"
+  "./icons/phosphor/car.svg",
+  "./icons/phosphor/caret-right.svg",
+  "./icons/phosphor/house.svg"
 ];
 
 self.addEventListener("install", e => {
