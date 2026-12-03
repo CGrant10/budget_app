@@ -1,3 +1,54 @@
+# App-wide Soft Halo — v5.79.0
+
+final result: passed
+
+## Scope and visual target
+
+The selected Soft Halo Bills reference is now the shared design language across the application, as requested: Home, Ledger, Add Entry, Weekly, accounts, Settings, data tools, secondary pages and entry/bank sheets. The source is `/workspace/generated_images/exec-6199ff41-0885-4e97-afab-e245fd744506.png` (the third image in the latest same-page comparison). Other pages retain their existing layouts and extend its component treatment rather than inventing new workflows.
+
+The shared presentation layer follows existing active/checked controls with a decorative moving selection, highlights the current navigation destination, styles primary actions and selected chips, and animates native disclosures, Settings groups and account editing. It does not write financial data. Indicator memory is bounded, detached resize targets are removed, and closed native controls keep their normal focus and event behavior. Reduced-motion preferences retain instant state changes.
+
+## Evidence and comparison
+
+- Source: 852 × 1846 pixels, normalized to 390 × 844 CSS pixels.
+- Implementation: 390 × 844, deviceScaleFactor 1, Gengar, no skin, December 2, 2026 America/Chicago. The Bills reference-state capture opens Rent and selects List to match the source.
+- Source and implementation are together in `/workspace/setup-audit/app-halo-5790/compare-bills-final.png`; the focused tab/disclosure/action comparison is `compare-controls-final.png` in the same directory.
+- Browser implementation: `release-bills-reference.png`, `release-add.png`, `release-edit.png`, `release-settings-open-gengar.png`, `release-account-open-gengar.png`, and the `final-*` route/theme captures.
+- Large-text evidence includes `release-zoom-quick-{gengar,bears,light}.png` and `open-{add,ledger,weekly}-zoom.png`. Settings/account reveal and keyboard viewport evidence is also retained in that directory.
+
+Full and focused comparisons show the chosen rim, theme-derived gradient actions, compact rows and illuminated selected destination carried into the common components. Existing account/header assets and 44px interaction targets are preserved. The source’s smaller controls and stronger raster lighting are intentional differences, already recorded in the Bills comparison. No actionable P0/P1/P2 findings remain.
+
+## Required fidelity surfaces
+
+- **Fonts/typography:** existing theme fonts and explicit overrides are preserved, with a common heading/action hierarchy. Text and amounts remain aligned and readable; narrow and large-text selectors wrap or stack instead of clipping.
+- **Spacing/layout:** Home retains its balance, seven-day graph, paired limits and four recent entries. Entry controls remain together; open editing/setup is grouped without turning ordinary rows into cards. A shared selection fits the actual control rectangle, including wrapped controls and customized navigation.
+- **Colors/tokens:** all surfaces use the theme’s existing palette. Primary gradients reuse the contrast-tested monochromatic action endpoints; warning/destructive states retain their own colors. Selected surfaces, rims and glow are shared with the approved Bills direction.
+- **Image quality/assets:** supplied mascots and existing Phosphor icons remain. New selection shapes and gradients are functional control styling requested by the user; no image/logo assets were replaced with approximations.
+- **Copy/content:** financial labels, values, account names, validation and explanatory content retain their existing meaning. Decorative selection elements are aria-hidden and not focusable. No new integrations or security claims were added.
+
+## Verification
+
+- All 14 Node regression suites pass, including balances, bank matching, backups, recurring entries, bills, monthly pace, daily/weekly consistency and theme contrast.
+- 2,343 browser layout states pass: all 28 themes × four skins × two phone widths × ten core screens/sheets, plus secondary screens, larger text and desktop states. No browser console errors were observed.
+- Fresh release captures additionally verify expanded entry details, Ledger filters and Weekly setup at normal/200% text for Gengar, Bears and Light, and stacked quick-entry type choices at 200% text.
+- Workflow checks pass: manual category and entry save; Ledger edit/Undo and search focus; Weekly history; data tools; bank modes; quick entry without autofocus; native disclosure and rapid reversal; moving navigation; selections animated across re-renders; normal/app/OS reduced motion; short-screen Save visibility.
+- Settings/account expansion, closing and rapid reversal pass. The presentation observer becomes idle after updates. Simulated software-keyboard height keeps quick-entry Add visible; closing restores the page’s focus/inert state.
+- Fresh v5.79.0 offline cache checks pass: shared selections, manual entry, Ledger editing, Settings expansion, quick income entry, navigation and transaction/balance persistence after reload.
+- Positive confirmations use the shared gradient while destructive confirmations retain their warning fill. Syntax, whitespace, release version and cache metadata checks pass.
+
+## Open questions and follow-up polish
+
+None blocking. Motion was tested in headless Chromium; physical-device smoothness remains a follow-up check.
+
+## Implementation checklist
+
+- [x] Shared styling and selection behavior applied across the app.
+- [x] All primary workflows and financial regressions checked.
+- [x] Source/implementation full and focused visual comparisons reviewed.
+- [x] Themes, skins, responsive/large text and offline checks completed.
+
+---
+
 # Soft Halo Bills — v5.78.0
 
 final result: passed

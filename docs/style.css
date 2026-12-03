@@ -9847,11 +9847,6 @@ body.light .overview-month-nav input, body.light .ie-date { color-scheme: light;
 .bills-page .bill-detail-link, .bills-page .bill-reveal-body .bill-deduct-note { margin: 0 0 12px; padding: 0; color: var(--muted); font-size: .75rem; line-height: 1.5; }
 .bills-page .bill-reveal-body > .bill-deduct-btn { width: 100%; min-height: 44px; margin-top: 10px; }
 #app.daily-ui .bills-page .bill-reveal-body .bill-edit-form { padding-bottom: 0; }
-/* Bills may be outside the customized nav; retain Home as its parent destination. */
-#app.daily-ui:has(.bills-page) .dawg-nav-btn.dawg-nav-active,
-#app.daily-ui:has(.bills-page):not(:has(.dawg-nav-btn[data-tab="bills"])) .dawg-nav-center-btn { background: linear-gradient(135deg,var(--surface2),var(--surface)) !important; border: 1px solid color-mix(in srgb,var(--accent) 40%,var(--border)) !important; border-radius: 14px !important; box-shadow: inset 0 1px 0 color-mix(in srgb,var(--accent) 22%,transparent),0 0 10px color-mix(in srgb,var(--accent) 12%,transparent) !important; }
-#app.daily-ui:has(.bills-page) .dawg-nav-btn.dawg-nav-active::before { display: none; }
-#app.daily-ui:has(.bills-page) .dawg-nav-center-btn::after { color: var(--accent); }
 body.fx-reduced .bills-page :is(.bills-view-thumb,.bill-halo-row,.bill-reveal,.bill-disclosure .overview-icon) { transition: none; }
 @media (prefers-reduced-motion: reduce) { .bills-page :is(.bills-view-thumb,.bill-halo-row,.bill-reveal,.bill-disclosure .overview-icon) { transition: none; } }
 @container (max-width: 17rem) {
@@ -9868,3 +9863,67 @@ body.fx-reduced .bills-page :is(.bills-view-thumb,.bill-halo-row,.bill-reveal,.b
 #app.daily-ui .bills-page .bills-sum3 { padding: 8px 0; margin-bottom: 0; }
 
 .bills-page .bill-card-meta .bill-badge.due-soon { background: var(--action,var(--accent)); color: var(--on-action,var(--on-accent)); }
+
+/* Soft Halo is the shared visual language across the app and its sheets. */
+body {
+  --halo-rim: color-mix(in srgb,var(--accent) 75%,var(--text));
+  --halo-glow: color-mix(in srgb,var(--accent) 20%,transparent);
+  --halo-surface: linear-gradient(125deg,var(--surface2),var(--surface));
+  --halo-track-fill: linear-gradient(125deg,color-mix(in srgb,var(--action) 20%,var(--surface)),color-mix(in srgb,var(--halo-fill-end) 45%,var(--surface)));
+}
+#app.daily-ui .daily-page .page-title { font-size: 1.35rem; line-height: 1.25; }
+#app.daily-ui .daily-page .page-sub { font-size: .85rem; }
+body :is(.btn-primary,.acct-qa-btn,.fas-submit-btn,.btn-accent,.ie-save,.bank-match-save,.btn-sm[id$="-save"],.btn-xs[id$="-save"],.bill-edit-save,.halo-primary):not(.btn-danger),
+#app.daily-ui :is(.btn-primary,.acct-qa-btn,.btn-accent,.ie-save):not(.btn-danger),
+#app.daily-ui .daily-page .ie-save {
+  background: linear-gradient(125deg,var(--halo-fill-start),var(--halo-fill-end)) !important;
+  color: #fff !important; border-color: var(--halo-rim) !important;
+  box-shadow: inset 0 1px 1px color-mix(in srgb,var(--accent) 75%,white),0 2px 6px var(--halo-glow) !important;
+  border-radius: 11px;
+}
+.overview-add-face { background: linear-gradient(125deg,var(--halo-fill-start),var(--halo-fill-end)); color: #fff; box-shadow: inset 0 1px 0 color-mix(in srgb,var(--accent) 60%,white); }
+.overview-meter i, #app.daily-ui .daily-wallet .acct-nw2-meter .seg-a { background: linear-gradient(90deg,var(--accent),var(--halo-fill-start)); }
+.overview-limit.is-over .overview-meter i { background: var(--danger); }
+/* One measured decorative thumb follows the existing active/checked control. */
+.halo-group { position: relative; isolation: isolate; min-width: 0; max-width: 100%; box-sizing: border-box; gap: 0 !important; padding: 2px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+.halo-selection, .halo-nav-thumb { position: absolute; z-index: 0; left: 0; top: 0; pointer-events: none; box-sizing: border-box; border: 1px solid var(--halo-rim); border-radius: 11px; background: var(--halo-track-fill); box-shadow: inset 0 1px 2px color-mix(in srgb,var(--accent) 40%,transparent),0 0 8px var(--halo-glow); transition: transform 240ms cubic-bezier(.2,.75,.25,1),width 240ms cubic-bezier(.2,.75,.25,1),height 240ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease; }
+body .halo-group > :is(button,label),
+#app.daily-ui .daily-page .halo-group > :is(button,label),
+#app.daily-ui .entry-form .halo-group > label {
+  position: relative; z-index: 1; flex: 1 1 0; box-sizing: border-box; min-width: 0; min-height: 44px;
+  margin: 0; padding: 8px; border: 1px solid transparent !important; border-radius: 11px;
+  background: transparent !important; box-shadow: none !important; color: var(--muted) !important;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.4;
+}
+body .halo-group > .halo-choice-active,
+#app.daily-ui .daily-page .halo-group > .halo-choice-active,
+#app.daily-ui .entry-form .halo-group > .halo-choice-active { color: var(--text) !important; font-weight: 650; }
+.halo-group > :is(button,label):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.halo-group > button:disabled { opacity: .45; cursor: default; }
+#app.daily-ui .daily-page .ledger-view-tabs { gap: 0; }
+.entry-status-segments.halo-group { grid-template-columns: repeat(2,minmax(0,1fr)); }
+/* Navigation uses the same moving highlight on every destination. */
+#app.daily-ui .dawg-nav-btn, #app.daily-ui .dawg-nav-center-btn { z-index: 1; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+#app.daily-ui .dawg-nav-btn.dawg-nav-active::before { display: none; }
+#app.daily-ui .dawg-nav-btn.halo-nav-current { color: var(--accent) !important; }
+#app.daily-ui .dawg-nav-center-btn.halo-nav-current::after { color: var(--accent); }
+.halo-nav-thumb { background: var(--halo-surface); border-color: color-mix(in srgb,var(--accent) 45%,var(--border)); border-radius: 14px; }
+/* Open editing/setup stays visually grouped; ordinary rows stay flat. */
+#app.daily-ui .daily-page .halo-disclosure[open],
+#app.daily-ui .overview-page .halo-disclosure[open] { box-sizing: border-box; padding-inline: 12px; border: 1px solid var(--halo-rim) !important; border-radius: 14px !important; background: var(--halo-surface) !important; box-shadow: 0 0 10px var(--halo-glow) !important; }
+.halo-disclosure > summary { border-radius: 11px; }
+#app.daily-ui .daily-page .ledger-row.selected { padding: 10px 12px; border: 1px solid var(--halo-rim); border-radius: 14px; background: var(--halo-surface); box-shadow: 0 0 10px var(--halo-glow); }
+#app.daily-ui .daily-page .ledger-row.selected .ledger-row-inner { background: transparent; }
+#app.daily-ui .daily-wallet .daily-account-row[aria-current="true"] { background: var(--halo-surface) !important; border: 1px solid var(--halo-rim) !important; border-radius: 14px !important; box-shadow: 0 0 10px var(--halo-glow) !important; padding-inline: 12px !important; }
+body :is(.fas-cat-active,.fas-acct-active,.tmpl-chip-active,.nav-pos-btn.active,.acct-type-chip.active,.mode-opt.active,.skin-row.active,.theme-mode-btn.active,.import-mode-active,.acct-day-opt-active) { background: var(--halo-surface) !important; border-color: var(--halo-rim) !important; color: var(--text) !important; box-shadow: inset 0 1px 0 color-mix(in srgb,var(--accent) 25%,transparent),0 0 6px var(--halo-glow); }
+#app.daily-ui .daily-page :is(input.form-input,select.form-input,textarea.form-input):focus,
+.fast-add-sheet input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent); }
+.fast-add-sheet, .bank-match-card { border: 1px solid var(--halo-rim); box-shadow: 0 -6px 24px color-mix(in srgb,var(--accent) 12%,transparent); }
+body.fx-reduced :is(.halo-selection,.halo-nav-thumb) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .halo-selection,.halo-nav-thumb { transition: none; } }
+.wk-seg.halo-group { flex: 0 1 11rem; min-width: min(100%,11rem); }
+#app.daily-ui .daily-page .set-g.open,
+#app.daily-ui .daily-page .acct-settings-card:not(.acct-card-collapsed) { padding-inline: 12px; margin-block: 8px; border: 1px solid var(--halo-rim) !important; border-radius: 14px !important; background: var(--halo-surface) !important; box-shadow: 0 0 10px var(--halo-glow) !important; }
+#app.daily-ui .daily-page .acct-settings-card:not(.acct-card-collapsed) .acct-card-header { padding-inline: 0; }
+
+@container (max-width: 17rem) { .halo-group.fas-type-row > button { flex-basis: 100%; } }

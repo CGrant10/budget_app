@@ -1,5 +1,15 @@
 [
  {
+  "version": "5.79.0",
+  "date": "2026-12-02",
+  "changes": [
+   "The selected Soft Halo design now runs throughout the app: Home, Ledger, Add Entry, Weekly, accounts, Settings, data tools and sheets share themed gradient actions, selected-state rims and a moving navigation highlight.",
+   "Type/status selectors, Ledger tabs and filters, weekly history, data tools, bank matching and quick entry share a sliding selection. Existing controls, values and financial calculations retain their behavior; decorative indicators are not interactive.",
+   "Native details, Settings groups and account editing use consistent expansion timing and visual grouping. Quick-entry categories, account types and settings choices have matching selected states. Home keeps its compact balance, graph, limits and Ledger layout.",
+   "All motion honors the app and system reduced-motion preferences. Navigation highlights handle customized layouts, and quick entry keeps its existing keyboard and visible Add-button behavior."
+  ]
+ },
+ {
   "version": "5.78.0",
   "date": "2026-12-02",
   "changes": [

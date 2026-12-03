@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.78.0';
+const VERSION = '5.79.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -1007,7 +1007,7 @@ function showConfirmModal({ title, message, confirmText = 'Confirm', cancelText 
     <p style="font-size:.87rem;color:var(--muted);margin:0 0 20px;line-height:1.55">${message}</p>
     <div style="display:flex;gap:10px">
       <button id="_mc-cancel" style="flex:1;padding:10px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font-size:.88rem;font-weight:700;cursor:pointer;font-family:var(--font-body)">${cancelText}</button>
-      <button id="_mc-confirm" style="flex:1;padding:10px;border:none;border-radius:10px;background:${danger?'var(--danger)':'var(--accent)'};color:${danger?'var(--on-danger)':'var(--on-accent)'};font-size:.88rem;font-weight:700;cursor:pointer;font-family:var(--font-body)">${confirmText}</button>
+      <button id="_mc-confirm" class="${danger ? '' : 'halo-primary'}" style="flex:1;padding:10px;border:none;border-radius:10px;background:${danger?'var(--danger)':'var(--accent)'};color:${danger?'var(--on-danger)':'var(--on-accent)'};font-size:.88rem;font-weight:700;cursor:pointer;font-family:var(--font-body)">${confirmText}</button>
     </div>
   </div>`;
   document.body.appendChild(ov);
@@ -4643,6 +4643,8 @@ let ledgerStatusFilter = 'all';
 let ledgerView = 'transactions';   // 'transactions' (non-bill) | 'bills'
 let billsMonth = localMonthKey();   // YYYY-MM shown on the Bills page
 let _billDetailOpen = null;          // UI-only: selected account/month/bill disclosure
+let _haloRuntime = null;            // Shared presentation only; never stores financial state
+const _haloReveals = new WeakMap();
 let ledgerCatFilter = '';
 let ledgerDateFrom = '';
 let ledgerDateTo = '';
@@ -6177,6 +6179,105 @@ function rerenderKeepScroll() {
   if (m2) m2.scrollTop = y;
 }
 
+// Existing non-native accordions share the same reveal timing as native details.
+function _haloReveal(panel, open, display = '') {
+  if(!panel)return;
+  const prior=_haloReveals.get(panel), current=panel.getBoundingClientRect().height;
+  prior?.animation.cancel();
+  const overflow=prior?.overflow ?? panel.style.overflow;
+  if(document.body.classList.contains('fx-reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    panel.style.display=display;panel.style.overflow=overflow;_haloReveals.delete(panel);return;
+  }
+  panel.style.display='block';panel.style.overflow='hidden';
+  const full=panel.scrollHeight;
+  const animation=panel.animate([{height:(prior?current:open?0:full)+'px',opacity:open ? .5 : 1},{height:(open?full:0)+'px',opacity:open?1:.5}],{duration:240,easing:'cubic-bezier(.2,.75,.25,1)'});
+  _haloReveals.set(panel,{animation,overflow});
+  animation.onfinish=()=>{if(_haloReveals.get(panel)?.animation!==animation)return;panel.style.display=display;panel.style.overflow=overflow;_haloReveals.delete(panel);};
+}
+
+// Shared Soft Halo presentation. Existing controls keep their own behavior;
+// decorative selections follow their checked/active state and survive re-renders.
+function _ensureHaloUI() {
+  if (_haloRuntime) { _haloRuntime.queue(); return; }
+  const groups = '.entry-type-segments,.entry-status-segments,.ledger-view-tabs,.type-pills,.wk-seg,.data-tabs,.bank-match-modes,.fas-type-row,.home-periods';
+  const memory = new Map(), watched = new Set(), details = new WeakMap();
+  let frame = 0;
+  const reduced = () => document.body.classList.contains('fx-reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const queue = () => { if (!frame) frame=requestAnimationFrame(sync); };
+  const resize = new ResizeObserver(queue);
+  function watch(el) { if(!watched.has(el)){watched.add(el);resize.observe(el);} }
+  function selected(el) {
+    return el.matches('[aria-pressed="true"],[aria-selected="true"],.active,.fas-expense-active,.fas-income-active,.fas-transfer-active') || !!el.querySelector('input:checked');
+  }
+  function place(host, item, key, className, inset=0) {
+    let thumb=[...host.children].find(el=>el.classList.contains(className));
+    const fresh=!thumb;
+    if(!thumb) {thumb=document.createElement('span');thumb.className=className;thumb.setAttribute('aria-hidden','true');host.prepend(thumb);}
+    if(!item || !item.getClientRects().length) {thumb.style.opacity='0';return;}
+    const h=host.getBoundingClientRect(),b=item.getBoundingClientRect();
+    const pose={x:b.left-h.left+host.scrollLeft-host.clientLeft+inset,y:b.top-h.top+host.scrollTop-host.clientTop+inset,w:Math.max(0,b.width-inset*2),h:Math.max(0,b.height-inset*2)};
+    const before=memory.get(key);
+    const transform=`translate(${pose.x}px,${pose.y}px)`;
+    thumb.style.transform=transform;thumb.style.width=pose.w+'px';thumb.style.height=pose.h+'px';thumb.style.opacity='1';
+    if(fresh && before && !reduced() && (Math.abs(before.x-pose.x)>1 || Math.abs(before.y-pose.y)>1)) {
+      thumb.animate([{transform:`translate(${before.x}px,${before.y}px)`,width:before.w+'px',height:before.h+'px'},{transform,width:pose.w+'px',height:pose.h+'px'}],{duration:240,easing:'cubic-bezier(.2,.75,.25,1)'});
+    }
+    memory.set(key,pose);if(memory.size>128)memory.delete(memory.keys().next().value);
+    watch(host);
+  }
+  function sync() {
+    frame=0;
+    for(const el of watched)if(!el.isConnected){resize.unobserve(el);watched.delete(el);}
+    const nav=document.getElementById('dawg-bottom-nav');
+    if(nav) {
+      const item=showingAccountPicker?null:nav.querySelector(`.dawg-nav-btn[data-tab="${currentTab}"]`) || nav.querySelector('.dawg-nav-center-btn');
+      nav.querySelectorAll('.dawg-nav-btn').forEach(button=>{const active=button===item;if(button.classList.contains('halo-nav-current')!==active)button.classList.toggle('halo-nav-current',active);});
+      place(nav,item,'navigation','halo-nav-thumb',3);
+    }
+    // Outgoing transition panels contain inert HTML copies. Wait for the real
+    // incoming controls before measuring them or remembering a selection.
+    if(_slidePendingHTML)return;
+    document.querySelectorAll(groups).forEach((group,index)=>{
+      if(!group.getClientRects().length)return;
+      const items=[...group.children].filter(el=>el.matches('button,label'));
+      if(!items.length)return;
+      if(!group.classList.contains('halo-group'))group.classList.add('halo-group');
+      const item=items.find(selected);
+      items.forEach(button=>{const active=button===item;if(button.classList.contains('halo-choice-active')!==active)button.classList.toggle('halo-choice-active',active);});
+      const key=`${currentAccountId}:${currentTab}:${group.id || group.className.replace(/halo-group/g,'').trim()}:${index}`;
+      place(group,item,key,'halo-selection');
+    });
+    document.querySelectorAll('.daily-page details,.overview-page details').forEach(el=>{
+      if(!el.matches('.ledger-row-actions,.row-actions') && !el.classList.contains('halo-disclosure'))el.classList.add('halo-disclosure');
+    });
+  }
+  // Animate native disclosures without replacing their summary, inputs, focus
+  // order or toggle events. Reduced-motion users retain native instant toggles.
+  document.addEventListener('click',event=>{
+    const summary=event.target.closest('summary');
+    const el=summary?.parentElement;
+    if(!el?.matches('details.halo-disclosure') || event.defaultPrevented || event.target.closest('button,input,select,a'))return;
+    if(reduced())return;
+    event.preventDefault();
+    const prior=details.get(el), open=prior?!prior.open:!el.open;
+    const height=el.getBoundingClientRect().height;
+    prior?.animation.cancel();
+    el.open=true;
+    const end=open?el.getBoundingClientRect().height:summary.getBoundingClientRect().height+el.clientTop*2;
+    el.style.overflow='hidden';
+    const animation=el.animate([{height:height+'px'},{height:end+'px'}],{duration:240,easing:'cubic-bezier(.2,.75,.25,1)'});
+    details.set(el,{open,animation});
+    animation.onfinish=()=>{if(details.get(el)?.animation!==animation)return;el.open=open;el.style.overflow='';details.delete(el);queue();};
+  });
+  document.addEventListener('change',queue);
+  document.addEventListener('click',queue);
+  window.addEventListener('resize',queue);
+  document.fonts?.ready.then(queue);
+  const observer=new MutationObserver(queue);
+  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-pressed','aria-selected','open','disabled']});
+  _haloRuntime={queue};queue();
+}
+
 function render() {
   if (_overviewSparkCleanup) { _overviewSparkCleanup(); _overviewSparkCleanup = null; }
   if (spendingChart) { spendingChart.destroy(); spendingChart = null; }
@@ -6184,6 +6285,7 @@ function render() {
   const main = document.getElementById('main-content');
   const appEl = document.getElementById('app');
   appEl?.classList.add('daily-ui');
+  _ensureHaloUI();
   main.dataset.page = showingAccountPicker ? 'wallet' : currentTab;
 
   // Capture old content + transition type BEFORE overwriting innerHTML
@@ -11339,7 +11441,9 @@ function _setApplyFilter() {
     // Searching opens the groups holding matches; clearing the box returns to
     // whatever the user had open, rather than leaving the page sprawled open.
     const open = q ? shown > 0 : _setOpenGroups.has(g.dataset.g);
+    const wasOpen=g.classList.contains('open');
     g.classList.toggle('open', open);
+    if(wasOpen!==open)_haloReveal(g.querySelector('.set-g-body'),open);
     g.querySelector('.set-g-head')?.setAttribute('aria-expanded', open ? 'true' : 'false');
     hits += shown;
   });
@@ -12090,6 +12194,7 @@ function attachAccounts() {
       const opening = card.classList.contains('acct-card-collapsed');
       card.classList.toggle('acct-card-collapsed', !opening);
       body.style.display = opening ? '' : 'none';
+      _haloReveal(body,opening,opening?'':'none');
       if (toggle) toggle.textContent = opening ? '∨' : '›';
     });
   });
