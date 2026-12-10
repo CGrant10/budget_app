@@ -9929,3 +9929,15 @@ body .halo-group:not(.halo-ready) > .halo-choice-active,
 .overview-limit-totals strong { min-width: 0; max-width: 100%; font-size: .81rem; font-weight: 650; text-align: right; color: var(--text); }
 .overview-limit.is-over .overview-spent-amount { color: var(--danger); }
 @media (max-width: 360px) { .overview-limit-totals { gap: 2px 5px; } .overview-limit-totals strong { font-size: .75rem; } }
+
+/* Compact Home date control, with native month browsing and full touch targets. */
+.overview-page .overview-heading { margin-bottom: 0; }
+.overview-month-nav { width: 16.5rem; max-width: 100%; grid-template-columns: 44px minmax(0,1fr) 44px; gap: 2px 4px; margin: 0 0 6px; }
+.overview-month-nav label { display: flex; align-items: center; min-height: 44px; }
+.overview-month-nav input { min-height: 34px; padding: 5px 8px; border-radius: 18px; font-size: .8125rem; }
+.overview-month-current { min-height: 44px; padding-block: 4px; }
+.overview-activity-row .overview-entry-main small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.overview-reserve-review { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px; padding: 6px 0; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; font-size: .75rem; line-height: 1.4; cursor: pointer; }
+.overview-reserve-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+.overview-reserve-review > span:nth-child(2) { flex: 1; }
+.overview-reserve-review .overview-icon { width: 14px; height: 14px; flex-basis: 14px; color: var(--muted); }

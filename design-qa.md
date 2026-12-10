@@ -1,3 +1,13 @@
+# Compact Home navigation, activity categories and reserve review — v5.79.4
+
+Home’s month selector is a smaller pill with the native month input and full 44px previous/next targets. The current-month return remains available while browsing history, including at large text sizes. Recent activity adds the category beside the date in the same four rows; long names truncate visually and remain readable in the underlying text/title. A neutral notice appears only on the live dashboard when the existing plan-reserve comparison differs. Its short review dialog compares the plan’s reserve with tracked unpaid bills and links to Weekly. Opening/closing the notice never edits a financial record or reserve.
+
+Evidence and scripts: `/workspace/setup-audit/dashboard-polish-5794/`. Fresh Gengar and Bears screenshots were inspected. Browser checks cover 111 theme/skin/width layouts, native month changes and arrows, historical months and return, category escaping and long names, 200% text, 44px arrow targets, reserve mismatch in both directions, matching/tracked reserves, modal focus return, Planner navigation and unchanged financial state. All 14 Node suites pass. A fresh v5.79.4 cache passes offline month browsing, category display, reserve review, exact overages, transaction edits and persistence after reload. Syntax and whitespace checks pass.
+
+Progress-bar customization is being explored separately as three visual proposals. This release retains the existing bar style and motion preferences while the user chooses which new presets to implement.
+
+---
+
 # Dashboard spent, allowed and overage — v5.79.3
 
 Home’s daily card previously hardcoded overage to zero and omitted its allowed amount from the spending comparison. It now compares today’s spending with the same live daily allowance displayed in Weekly. The main number changes to the exact overage when exceeded. Both daily and weekly cards show aligned Spent and Allowed rows and accessible progress descriptions. Displayed-cent rounding prevents contradictory equal amounts with an over-limit label. The daily calculation sheet explains spending, overage and the changing allowance. Existing allowance math, weekly target independence, financial records and historical dashboards are preserved.

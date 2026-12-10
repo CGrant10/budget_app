@@ -1,5 +1,14 @@
 [
  {
+  "version": "5.79.4",
+  "date": "2026-12-10",
+  "changes": [
+   "Home uses a compact month selector with native month browsing, previous/next controls and an easy return to the current month.",
+   "Recent activity shows each transaction’s category alongside its date while keeping the same compact four-row layout.",
+   "A discreet Home notice appears when the planned bills reserve differs from tracked unpaid bills. Open it to compare the amounts and review the plan in Weekly; the notice itself leaves your plan and records unchanged."
+  ]
+ },
+ {
   "version": "5.79.3",
   "date": "2026-12-10",
   "changes": [
