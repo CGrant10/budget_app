@@ -1,3 +1,13 @@
+# Dashboard spent, allowed and overage — v5.79.3
+
+Home’s daily card previously hardcoded overage to zero and omitted its allowed amount from the spending comparison. It now compares today’s spending with the same live daily allowance displayed in Weekly. The main number changes to the exact overage when exceeded. Both daily and weekly cards show aligned Spent and Allowed rows and accessible progress descriptions. Displayed-cent rounding prevents contradictory equal amounts with an over-limit label. The daily calculation sheet explains spending, overage and the changing allowance. Existing allowance math, weekly target independence, financial records and historical dashboards are preserved.
+
+Fresh screenshot review and suggestions: `/workspace/setup-audit/dashboard-limits-5793/audit.md`. Before/after Home, daily calculation and Bears captures use synthetic data. Browser results cover 111 theme/skin/width combinations, 200% text, progress semantics, visual privacy, daily/weekly status, zero available funds and historical month views. All 14 Node regression suites pass, including new tests for independent overages, exact/zero limits and displayed-cent boundaries. A fresh v5.79.3 service-worker cache passes offline Home overages, Ledger edits updating both comparisons and persistence after reload. JavaScript syntax and whitespace checks pass.
+
+The daily number remains a live monthly allowance, rather than a frozen start-of-day target. No spending is subtracted from that allowance again. Physical-device and full screen-reader testing are outside this environment. Further month-control, activity-category and reserve-warning suggestions are documented for review, not implemented.
+
+---
+
 # Ledger page movement and account-row containment — v5.79.2
 
 ## Findings and fixes

@@ -9923,3 +9923,9 @@ body .halo-group:not(.halo-ready) > .halo-choice-active,
 @keyframes accountRowFade { from { opacity: 0; } to { opacity: 1; } }
 #app.daily-ui .daily-wallet .daily-account-row { transform: none !important; filter: none !important; }
 #app.daily-ui .daily-wallet .daily-account-row:active { background: var(--halo-surface) !important; }
+
+/* Make spent vs allowed easy to scan without expanding the dashboard cards. */
+.overview-limit-totals { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 2px 8px; margin-top: 5px; font-size: .75rem; line-height: 1.4; color: var(--muted); }
+.overview-limit-totals strong { min-width: 0; max-width: 100%; font-size: .81rem; font-weight: 650; text-align: right; color: var(--text); }
+.overview-limit.is-over .overview-spent-amount { color: var(--danger); }
+@media (max-width: 360px) { .overview-limit-totals { gap: 2px 5px; } .overview-limit-totals strong { font-size: .75rem; } }

@@ -19,6 +19,16 @@ assert.equal(week.left,145); assert(Math.abs(week.percent-27.5)<1e-9);
 [day,week]=limits(0,0,0,0,0);assert.equal(day.percent,0);assert.equal(week.percent,0);
 [day,week]=limits(10,-5,-20); assert.equal(day.spent,0); assert.equal(week.spent,0);
 [day,week]=limits(0,10,10,200,0); assert.equal(day.left,0); assert.equal(week.left,0); assert.equal(week.over,10);
+// The daily comparison uses the same allowance as Weekly, independently of
+// weekly overage, while reporting exact displayed-cent differences.
+[day,week]=limits(50,80,240);assert.equal(day.limit,50);assert.equal(day.over,30);assert.equal(day.percent,100);assert.equal(week.limit,200);assert.equal(week.over,40);
+[day,week]=limits(200,250,100);assert.equal(day.over,50);assert.equal(week.over,0,'daily overage does not mark an under-budget week over');
+[day,week]=limits(50,50,200);assert.equal(day.over,0);assert.equal(week.over,0);assert.equal(day.percent,100);
+[day,week]=limits(0,80,80,0,0);assert.equal(day.over,80);assert.equal(week.over,80);assert.equal(day.percent,100);
+[day]=limits(10.005,10.014,0);assert.equal(day.limit,10.01);assert.equal(day.spent,10.01);assert.equal(day.over,0,'do not show over when displayed cents are equal');
+[day]=limits(10.01,10.02,0);assert.equal(day.over,.01,'one-cent overspending remains visible');
+[day,week]=limits(10,0,50.014,50.005);assert.equal(week.spent,50.01);assert.equal(week.limit,50.01);assert.equal(week.over,0,'weekly display also compares rounded cents');
+[day]=limits(Infinity,NaN,0);assert.equal(day.limit,0);assert.equal(day.spent,0);assert.equal(day.over,0);assert.equal(day.percent,0);
 const bill=(name,dueDay,amount=20,extra={})=>({name,dueDay,amount,...extra});
 const bills=[bill('Overdue',1),bill('Today',28),bill('Tomorrow',29),bill('Next month',2),bill('Later',6),bill('Paid now',28,30,{paidMonths:['2026-11']}),bill('Prepaid',2,35,{paidMonths:['2026-12']}),bill('Legacy paid',28,40,{paidMonth:'2026-11'}),bill('Bad',29,'bad'),bill('Negative',29,-10)];
 const before=JSON.stringify(bills);

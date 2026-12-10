@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.79.2';
+const VERSION = '5.79.3';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -128,7 +128,7 @@ async function _loadChangelog() {
 }
 
 const CHANGELOG_FALLBACK = [
-  { version: VERSION, date: '2026-12-02', changes: [
+  { version: VERSION, date: '2026-12-10', changes: [
     "See the full release notes on the About screen.",
   ]},
 ];
@@ -2997,15 +2997,18 @@ function goalSavedAmount(goal) {
 }
 
 function dashboardLimitStats(inputs) {
-  const amount = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
+  const amount = value => Number.isFinite(Number(value)) ? Math.max(0, Math.round(Number(value) * 100) / 100) : 0;
   const weekly = inputs.weeklySummary;
-  const dayLeft = homeSpendingView('day', inputs.dailyLimit, weekly, null).amount;
+  // Compare today's spending with Weekly's live daily allowance. It already
+  // reflects recorded purchases; do not subtract spending from it a second time.
+  const dayLimit = amount(homeSpendingView('day', inputs.dailyLimit, weekly, null).amount);
+  const weekLimit = amount(weekly.limit);
   const daySpent = amount(inputs.daySpent), weekSpent = amount(inputs.weekSpent);
   return [
-    {key:'day', label:'Today', left:amount(dayLeft), spent:daySpent, over:0,
-      percent:dayLeft > 0 ? Math.min(100, daySpent / dayLeft * 100) : daySpent > 0 ? 100 : 0},
-    {key:'week', label:'This week', left:amount(weekly.left), spent:weekSpent, over:amount(weekly.over),
-      percent:weekly.limit > 0 ? Math.min(100, weekSpent / weekly.limit * 100) : weekSpent > 0 ? 100 : 0},
+    {key:'day', label:'Today', limit:dayLimit, left:dayLimit, spent:daySpent, over:amount(daySpent - dayLimit),
+      percent:dayLimit > 0 ? Math.min(100, daySpent / dayLimit * 100) : daySpent > 0 ? 100 : 0},
+    {key:'week', label:'This week', limit:weekLimit, left:amount(weekLimit - weekSpent), spent:weekSpent, over:amount(weekSpent - weekLimit),
+      percent:weekLimit > 0 ? Math.min(100, weekSpent / weekLimit * 100) : weekSpent > 0 ? 100 : 0},
   ];
 }
 
@@ -3107,9 +3110,9 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
       <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}</span><span>${shortDate(history[3].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
     </section>
     ${period.past ? `<section class="overview-month-cash" aria-label="Recorded monthly cash flow"><div><span>Money in</span><strong class="comparison-value">${fmt(cashflow.income)}</strong></div><div><span>Money out</span><strong class="comparison-value">${fmt(cashflow.expense)}</strong></div><p class="comparison-value">Net change ${cashflow.net < 0 ? '−' : '+'}${fmt(Math.abs(cashflow.net))} · recorded cash movements</p></section>` : `    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2><div class="overview-quickbar" aria-label="Daily and weekly limits">
-      ${stats.map(s => `<button type="button" class="overview-limit${s.over > 0 ? ' is-over' : ''}" data-overview-limit="${s.key}" aria-label="${s.label}: ${fmt(s.over > 0 ? s.over : s.left)} ${s.key === 'day' ? 'daily allowance, same as Weekly' : s.over > 0 ? 'over limit' : 'left'}. View calculation."><span class="overview-limit-heading"><span class="overview-limit-label">${s.label}</span><span class="overview-limit-value"><strong class="comparison-value">${fmt(s.over > 0 ? s.over : s.left)}</strong><span>${s.key === 'day' ? 'daily' : s.over > 0 ? 'over limit' : 'left'}</span></span></span>
-        <span class="overview-meter" role="progressbar" aria-label="${s.label}: ${fmt(s.spent)} spent, ${fmt(s.left)} ${s.key === 'day' ? 'daily allowance' : 'remaining'}${s.over > 0 ? ', '+fmt(s.over)+' over limit' : ''}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(s.percent)}"><i style="width:${s.percent.toFixed(2)}%"></i></span>
-        <span class="overview-limit-spent comparison-value">${fmt(s.spent)}${s.key === 'week' ? ' of '+fmt(inputs.weeklySummary.limit) : ''} spent</span></button>`).join('')}
+      ${stats.map(s => `<button type="button" class="overview-limit${s.over > 0 ? ' is-over' : ''}" data-overview-limit="${s.key}" aria-label="${s.label}: ${fmt(s.spent)} spent of ${fmt(s.limit)} allowed. ${s.over > 0 ? fmt(s.over)+' over limit.' : s.key === 'day' ? 'Daily allowance, same as Weekly.' : fmt(s.left)+' left.'} View calculation."><span class="overview-limit-heading"><span class="overview-limit-label">${s.label}</span><span class="overview-limit-value"><strong class="comparison-value">${fmt(s.over > 0 ? s.over : s.left)}</strong><span>${s.over > 0 ? 'over limit' : s.key === 'day' ? 'allowance' : 'left'}</span></span></span>
+        <span class="overview-meter" role="progressbar" aria-label="${s.label} spending" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(s.percent)}" aria-valuetext="${fmt(s.spent)} spent of ${fmt(s.limit)} allowed${s.over > 0 ? ', '+fmt(s.over)+' over limit' : ''}"><i style="width:${s.percent.toFixed(2)}%"></i></span>
+        <span class="overview-limit-totals"><span>Spent</span><strong class="comparison-value overview-spent-amount">${fmt(s.spent)}</strong><span>Allowed</span><strong class="comparison-value">${fmt(s.limit)}</strong></span></button>`).join('')}
       </div>${inputs.math.balance <= inputs.math.stopAt + inputs.math.bills ? '<p class="overview-reserve-note">Bills and buffer use your balance.</p>' : ''}
     </section>`}
     <div class="overview-columns">
@@ -7133,6 +7136,7 @@ function renderDashboardDawg() {
     perDay: dynamicSpendingLimit(_dashLiveBal, _dashStopAt, _dashBills, _dashDays),
     perWeek: _livePerWeek,
     weeklyFromSaved: _dashAvail <= 0 && _livePerWeek > 0,
+    daySpent,
     weeklyLeft: _weeklySummary.left, weeklySpent: weekSpent, weeklyLimit: _weeklySummary.limit, weeklyOver: _weeklySummary.over,
   };
 
@@ -12882,15 +12886,24 @@ function showDashboardLimitMath(kind = 'daily') {
   const resultLine = !daily && m.weeklyFromSaved
     ? `<strong style="color:var(--accent);font-size:1rem">${fmt(result)} saved weekly limit</strong><br><span style="color:var(--muted)">Kept from your last positive calculation because the current available amount is ${fmt(available)}.</span>`
     : `${fmt(available)} ÷ ${periods} ${unit} remaining<br><strong style="color:var(--accent);font-size:1rem">= ${fmt(result)}</strong>`;
-  const dailyNote = daily ? `<br><br>This is the same dynamic daily allowance shown in Weekly. It spreads your remaining monthly spending money across the days left in this month.${Number.isFinite(m.weeklyLeft) ? `<br><br>Your weekly target is tracked separately: <strong>${m.weeklyOver > 0 ? fmt(m.weeklyOver)+' over the weekly limit' : fmt(m.weeklyLeft)+' left this week'}</strong>. It does not cap the daily allowance.` : ''}` : '';
+  const dailyAllowed = Math.round(m.perDay * 100) / 100;
+  const dailySpent = Math.round(m.daySpent * 100) / 100;
+  const dailyOver = Math.max(0, Math.round((dailySpent - dailyAllowed) * 100) / 100);
+  const weeklyAllowed = Math.round(m.weeklyLimit * 100) / 100;
+  const weeklySpent = Math.round(m.weeklySpent * 100) / 100;
+  const weeklyOver = Math.max(0, Math.round((weeklySpent - weeklyAllowed) * 100) / 100);
+  const weeklyLeft = Math.max(0, Math.round((weeklyAllowed - weeklySpent) * 100) / 100);
+  const dailyDetail = daily && Number.isFinite(m.daySpent)
+    ? `<br><br><strong>${fmt(dailySpent)} spent today of ${fmt(dailyAllowed)} allowed.${dailyOver > 0 ? '<br>'+fmt(dailyOver)+' over the daily allowance.' : ''}</strong>` : '';
+  const dailyNote = daily ? `<br><br>This is Weekly’s live daily allowance: remaining monthly spending money divided by days left. It recalculates as your balance changes.${Number.isFinite(m.weeklyLeft) ? `<br><br>Your weekly target is tracked separately: <strong>${weeklyOver > 0 ? fmt(weeklyOver)+' over the weekly limit' : fmt(weeklyLeft)+' left this week'}</strong>. It does not cap the daily allowance.` : ''}` : '';
   const weeklyDetail = !daily && Number.isFinite(m.weeklyLeft)
-    ? `<br><br>${fmt(m.weeklySpent)} spent of ${fmt(m.weeklyLimit)}.<br><strong>${m.weeklyOver > 0 ? fmt(m.weeklyOver)+' over limit' : fmt(m.weeklyLeft)+' left this week'}</strong>` : '';
+    ? `<br><br>${fmt(weeklySpent)} spent of ${fmt(weeklyAllowed)}.<br><strong>${weeklyOver > 0 ? fmt(weeklyOver)+' over limit' : fmt(weeklyLeft)+' left this week'}</strong>` : '';
   const mismatch = m.billMismatch
     ? `<br><br><span style="color:var(--warn);font-weight:700">Bills reserve differs:</span> the plan reserves ${fmt(m.bills)}, while the Bills page has ${fmt(m.trackedBills)} still due.`
     : '';
   showConfirmModal({
     title: daily ? 'Daily allowance' : 'Weekly limit',
-    message: `${fmt(m.balance)} balance<br>− ${fmt(m.stopAt)} minimum balance<br>− ${fmt(m.bills)} bills still due<br><strong style="color:var(--text)">= ${fmt(available)} available</strong><br><br>${resultLine}${dailyNote}${weeklyDetail}${mismatch}`,
+    message: `${fmt(m.balance)} balance<br>− ${fmt(m.stopAt)} minimum balance<br>− ${fmt(m.bills)} bills still due<br><strong style="color:var(--text)">= ${fmt(available)} available</strong><br><br>${resultLine}${dailyDetail}${dailyNote}${weeklyDetail}${mismatch}`,
     confirmText: 'Open Planner',
     cancelText: 'Close',
     onConfirm: () => showTab('weekly'),
