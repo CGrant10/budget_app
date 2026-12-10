@@ -9941,3 +9941,74 @@ body .halo-group:not(.halo-ready) > .halo-choice-active,
 .overview-reserve-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 .overview-reserve-review > span:nth-child(2) { flex: 1; }
 .overview-reserve-review .overview-icon { width: 14px; height: 14px; flex-basis: 14px; color: var(--muted); }
+
+/* Theme-specific spending charts: geometry is data, decorative frames are assets. */
+.spending-meter { --meter-ink: var(--accent); position: relative; display: block; flex-shrink: 0; isolation: isolate; min-width: 0; color: var(--meter-ink); }
+.spending-meter.meter-over { --meter-ink: var(--danger); }
+.spending-meter .meter-chart { display: block; width: 100%; height: 100%; overflow: visible; }
+.spending-meter .meter-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.meter-track { stroke: color-mix(in srgb,var(--accent) 18%,var(--surface2)); stroke-linecap: round; }
+.meter-fill { stroke: var(--meter-ink); stroke-linecap: round; }
+.meter-guides { stroke: var(--muted); stroke-width: 1; opacity: .45; stroke-linecap: round; }
+.meter-idle { stroke: var(--text); opacity: .38; stroke-linecap: round; animation: meter-drift 7s linear infinite; animation-play-state: paused; }
+.spending-meter[data-meter-motion="subtle"][data-meter-active="true"].meter-visible .meter-idle { animation-play-state: running; }
+@keyframes meter-drift { from { stroke-dashoffset: 4; } to { stroke-dashoffset: -100; } }
+@keyframes meter-ember { 0%,100% { opacity: .15; } 50% { opacity: .55; } }
+.meter-badge { width: 44px; height: 54px; }
+.meter-rail { width: 100%; height: 20px; margin: 4px 0; }
+.overview-limit-number-row { display: flex; width: 100%; min-width: 0; align-items: center; gap: 8px; }
+.overview-limit-number-row .overview-limit-value { min-width: 0; }
+.overview-limit-number-row.has-meter-badge .overview-limit-value { flex: 1; align-content: center; }
+.overview-limit .meter-rail { margin: 3px 0 2px; height: 16px; }
+.overview-limit .meter-badge { flex: 0 0 44px; }
+.overview-limit .overview-limit-totals { margin-top: 3px; }
+.meter-edge .meter-track { stroke: var(--border); }
+.meter-edge .meter-idle { animation-duration: 10s; }
+.meter-editor .meter-fill, .meter-terminal .meter-fill, .meter-command .meter-fill, .meter-bits .meter-fill { stroke-linecap: butt; }
+.meter-command .meter-idle { animation-duration: 9s; }
+.meter-terminal .meter-track, .meter-command .meter-track, .meter-bits .meter-track { stroke-width: 8; stroke-linecap: butt; }
+.meter-terminal .meter-fill, .meter-command .meter-fill, .meter-bits .meter-fill { stroke-width: 8; }
+.meter-denim .meter-guides { stroke-dasharray: 2 3; opacity: .65; }
+.meter-brass .meter-guides, .meter-inlay .meter-guides { stroke: var(--accent2); opacity: .8; }
+.meter-ember .meter-idle, .meter-dragon .meter-idle { animation: meter-drift 9s linear infinite, meter-ember 3s ease-in-out infinite; animation-play-state: paused; }
+.meter-dragon .meter-guides { stroke-dasharray: 6 2; stroke: var(--accent2); opacity: .65; }
+.meter-steel .meter-guides { stroke-width: 1.5; }
+.meter-layered .meter-guides { stroke-width: 3; opacity: .3; }
+.meter-desktop .meter-guides { opacity: .3; }
+.meter-ghost .meter-idle { filter: drop-shadow(0 0 1px var(--meter-ink)); animation-duration: 8s; }
+.meter-shell .meter-idle { animation-duration: 10s; }
+.meter-pebble .meter-track, .meter-pebble .meter-fill { stroke-width: 6; }
+.meter-chrome .meter-guides { stroke-width: 2; opacity: .55; }
+.meter-field .meter-track, .meter-field .meter-fill { stroke-width: 11; stroke-linecap: butt; }
+.meter-field .meter-guides { stroke: var(--text); opacity: .55; }
+.meter-field .meter-chart .meter-guides { paint-order: stroke; }
+.meter-diamond .meter-guides { stroke: var(--accent2); stroke-dasharray: 2 3; opacity: .65; }
+.meter-court .meter-guides { stroke: var(--accent2); opacity: .5; }
+.home-spend-meter { display: flex; justify-content: flex-start; margin: 8px 0; }
+.home-spend-meter .meter-rail { max-width: 320px; }
+.wk-spending-meter { display: flex; align-items: center; min-height: 24px; margin: 10px 0; }
+.wk-spending-meter .meter-badge { width: 48px; height: 58px; }
+.wk-stat-v > .spending-meter { margin-top: 6px; }
+.wk-stat-v > .meter-rail { width: min(100%,120px); }
+.meter-settings > h3 { font-size: inherit; }
+.meter-settings-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 12px 0; }
+.meter-settings-fields label, .meter-motion-label { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--text); font-size: .85rem; }
+.meter-settings select.form-input { width: 100%; min-width: 0; min-height: 44px; font: inherit; }
+.meter-motion-label { margin-bottom: 8px; }
+.meter-preview-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 16px 0 8px; }
+.meter-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.meter-preview > span:first-child { color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
+.meter-preview .meter-rail { max-width: 220px; }
+.meter-page-paused .spending-meter .meter-idle { animation-play-state: paused !important; }
+.spending-meter[data-meter-motion="still"] .meter-idle, body.fx-reduced .spending-meter .meter-idle { animation: none !important; opacity: 0; }
+body.amounts-hidden .spending-meter .meter-chart { filter: blur(5px); }
+@media (prefers-reduced-motion: reduce) { .spending-meter .meter-idle { animation: none !important; opacity: 0; } }
+@media (max-width: 360px) {
+  .overview-limit .meter-badge { width: 36px; height: 48px; flex-basis: 36px; }
+  .overview-limit-number-row { gap: 6px; }
+  .meter-settings-fields { grid-template-columns: minmax(0,1fr); }
+}
+/* Data stays above its decorative frame, with the same intrinsic slot at load. */
+.spending-meter .meter-chart { position: relative; z-index: 1; }
+.wk-amount-meter-row { display: flex; align-items: center; gap: 12px; }
+.wk-stat-v > .meter-badge { display: inline-block; width: 24px; height: 28px; margin: 0 0 0 5px; vertical-align: middle; }

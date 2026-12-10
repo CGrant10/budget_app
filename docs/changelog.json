@@ -1,5 +1,15 @@
 [
  {
+  "version": "5.80.0",
+  "date": "2026-12-10",
+  "changes": [
+   "Spending meters now match each theme’s design: ghost energy for Gengar, football field markings for Bears, a forged shield for Knights, a baseball diamond for Dodgers, shell detail for Squirtle, and matching terminal, material and minimal styles.",
+   "Settings → Look → Spending meters offers independent Daily and Weekly styles, live example previews, a Match theme default and a reset for both. Your choices persist across restarts and theme changes.",
+   "Choose subtle idle motion or a completely still meter. Motion respects app/system reduced-motion preferences and pauses offscreen or in the background. Progress, numbers and layout stay steady.",
+   "Home and Weekly share the meter preferences and accurate spent/allowed/over descriptions. The new runtime and optimized frame artwork are cached for offline use; spending plans and financial records keep their existing calculations."
+  ]
+ },
+ {
   "version": "5.79.4",
   "date": "2026-12-10",
   "changes": [

@@ -1,3 +1,52 @@
+# Theme-matched spending meters — v5.80.0
+
+**final result: passed**
+
+## Visual truth and comparison
+
+- Approved compact shield Home: `/workspace/generated_images/exec-f8e94c03-8279-40e4-b6d4-e3be93b18c63.png`; selected forged crest detail: `/workspace/generated_images/exec-a7d25a73-1072-40b4-b90a-8bd85ea2db98.png`.
+- Subsequent user direction is authoritative: each theme gets its own matching shape/material/idle treatment, rather than a recolored universal shield. All 28 entries are implemented in `docs/meters.js`; Auto follows system Dark/Light, and Custom themes allow explicit overrides.
+- Implementation: `/workspace/setup-audit/theme-meters-5800/shield-target-home.png`, Gengar with both styles overridden to shield, same synthetic account state as the approved Home reference. Viewport390×844 CSS px, deviceScaleFactor1. Source852×1846 pixels normalized to390×844 in `source-normalized.png`; aspect difference is below0.2%.
+- Actual combined comparisons: `comparison-final.png` (full view) and `comparison-focus-final.png` (same spending-region crop). The focused comparison checks frame readability, figure hierarchy and Spent/Allowed labels. `all-themes.png` shows actual loaded under-limit charts for every theme, rather than recolored mockups. `settings-final.png`, `weekly.png`, and representative `*-final.png` captures cover the remaining surfaces.
+
+## Findings and fixes
+
+1. **[P2, resolved] rail charts were too short.** Initial SVG aspect preservation squeezed horizontal data paths into a centered portion of the available width. Rails now use non-uniform viewport scaling, while perimeter charts retain their aspect. The final Bears capture and all-theme comparison show full-width field markings.
+2. **[P2, resolved] transparent frame padding made shields too small.** Generated artwork had generous empty margins; bounds were normalized and the data viewport aligned to those bounds. The final compact shield is readable alongside the amount. Actual generated frame artwork is retained, with no image containing financial text. Data geometry is a semantic normalized progress chart, separate from artwork.
+3. **[P2, resolved] Weekly badge occupied a separate vertical block.** The Weekly badge now sits beside the weekly amount, and the daily badge sits beside its supporting value. The existing history/setup controls stay reachable. Four Home activity rows remain visible at the normal390×844 view.
+4. **No remaining actionable P0/P1/P2 findings.** Thin rim detail is intentionally restrained at compact sizes. The app keeps its existing typography and flat surfaces rather than reproducing the concept board’s oversized illustration treatment.
+
+## Required fidelity surfaces
+
+- **Fonts/typography:** existing theme font resolution and explicit font overrides are preserved. Figures stay outside compact badges, remain readable, and keep tabular numerals. Long settings labels and200% text reflow without page overflow.
+- **Spacing/layout:** existing Home graph, account balance, native month control, activity list, bills and navigation retain their structure. Badges and rails use fixed slots; measured idle-frame samples keep x/y/width/height unchanged after page/disclosure entrance settles. Settings controls stay mounted while previews update and retain focus.
+- **Colors/tokens:** chart fill uses the active accent and overage uses the active danger token plus written status. Individual designs include spectral, shell, field, diamond, shield, editor, terminal, stitched, metal and minimal treatments. Auto changes geometry as well as palette; no floral or cutesy styles are introduced.
+- **Image quality:** four generated transparent frame assets are optimized to compact raster dimensions, about80KB total. Original generated files remain in the workspace. Filled paths and motion remain independently computed from money values, never baked into artwork. Existing app icons/mascots are reused.
+- **Copy/content:** Today and This week keep the real Spent/Allowed/Over values. Settings calls previews examples, offers Match theme and independent overrides, and explains still/reduced motion. No new backend or bank integration is implied.
+
+## Behavior and regression evidence
+
+Evidence folder: `/workspace/setup-audit/theme-meters-5800/`.
+
+- `layout-results.json`:111 theme/skin/width combinations (all28 themes, plus nine additional skin combinations, at320/390/1440px); all28 manual presets also fit320/390px. Four activity entries, accessible over-limit descriptions and unique normalized-path masks remain present.
+- `interactions.json`: independent styles persist after reload; reset restores theme matching; previews update without replacing focused controls; Home and Weekly report the same amounts. The sampled53.33333% path mask stays fixed while only the highlight offset moves. Still mode, app/system reduced motion, offscreen pause, background pause, Auto light/dark shape changes, historical month views and200% text pass. Financial transactions, reserves and starting balance remain unchanged.
+- `tools/test-spending-meters.cjs`: all28 mappings, independent overrides, invalid/prototype-safe settings, normalized percentages, displayed-cent boundaries, exact overage, empty/zero limits, escaped labels and frame availability pass. All14 pre-existing Node suites pass as well.
+- Fresh `slawminyaw-v5800` offline cache contains the new runtime and all four images. Offline reload, automatic matching, independent overrides, saved still mode, frame decoding, Weekly parity and reset/theme changes pass, with unchanged finances.
+- JavaScript syntax, whitespace and release/cache metadata checks pass. Browser runs report no page exceptions.
+
+Headless Chromium supplies rendered evidence and real CSS-animation samples. Physical-device Safari and a full screen-reader audit remain outside this environment; no full accessibility certification is claimed.
+
+## Implementation checklist
+
+- [x] Theme-specific meter defaults, including Auto/Custom behavior.
+- [x] Independent Daily/Weekly overrides, previews and reset in Settings → Look.
+- [x] Generated frame artwork and accurate, accessible data paths.
+- [x] Fixed geometry during optional idle motion; still/reduced/background/offscreen handling.
+- [x] Home/Weekly parity, saved preferences, all-theme layouts and offline cache.
+- [x] Compare source and implementation together and resolve actionable visual findings.
+
+---
+
 # Compact Home navigation, activity categories and reserve review — v5.79.4
 
 Home’s month selector is a smaller pill with the native month input and full 44px previous/next targets. The current-month return remains available while browsing history, including at large text sizes. Recent activity adds the category beside the date in the same four rows; long names truncate visually and remain readable in the underlying text/title. A neutral notice appears only on the live dashboard when the existing plan-reserve comparison differs. Its short review dialog compares the plan’s reserve with tracked unpaid bills and links to Weekly. Opening/closing the notice never edits a financial record or reserve.

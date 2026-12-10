@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.79.4';
+const VERSION = '5.80.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -2981,6 +2981,7 @@ function renderHomeSpending(inputs, skinned = false) {
     <div class="home-spend-result" aria-live="polite"><span class="home-spend-label">${label}</span><strong class="comparison-value">${fmt(view.amount)}</strong><p>${explanation}</p>
       <p class="comparison-value">${payday ? `${fmt(forecast.perDay)} per day across ${forecast.days} days${weeklySummary.target > 0 ? ' · weekly target shown in This week' : ''}` : `${fmt(view.period === 'day' ? daySpent : weekSpent)} spent ${view.period === 'day' ? 'today' : 'this week'}`}</p>
     </div>
+    ${!payday ? `<div class="home-spend-meter">${SpendingMeters.render({period:view.period,spent:view.period === 'day' ? daySpent : weekSpent,allowed:view.period === 'day' ? dailyLimit : weeklySummary.limit})}</div>` : ''}
     ${payday && forecast.gap > 0 ? `<p class="home-spend-warning comparison-value">${fmt(forecast.gap)} gap after bills and your protected balance. Review before spending.</p>` : ''}
     ${payday ? renderPaydayTimeline(forecast) : `<details class="pace-method"><summary>How this amount is calculated</summary>
       <dl class="home-math"><div><dt>Balance used by your plan</dt><dd class="comparison-value">${fmt(math.balance)}</dd></div><div><dt>Protected buffer</dt><dd class="comparison-value">${fmt(math.stopAt)}</dd></div><div><dt>${state.weekly_plan?.bills_source === 'tracked' ? 'Unpaid monthly bills' : 'Manual monthly bills reserve'}</dt><dd class="comparison-value">${fmt(math.bills)}</dd></div></dl>
@@ -3110,9 +3111,14 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
       <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}</span><span>${shortDate(history[3].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
     </section>
     ${period.past ? `<section class="overview-month-cash" aria-label="Recorded monthly cash flow"><div><span>Money in</span><strong class="comparison-value">${fmt(cashflow.income)}</strong></div><div><span>Money out</span><strong class="comparison-value">${fmt(cashflow.expense)}</strong></div><p class="comparison-value">Net change ${cashflow.net < 0 ? '−' : '+'}${fmt(Math.abs(cashflow.net))} · recorded cash movements</p></section>` : `    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2><div class="overview-quickbar" aria-label="Daily and weekly limits">
-      ${stats.map(s => `<button type="button" class="overview-limit${s.over > 0 ? ' is-over' : ''}" data-overview-limit="${s.key}" aria-label="${s.label}: ${fmt(s.spent)} spent of ${fmt(s.limit)} allowed. ${s.over > 0 ? fmt(s.over)+' over limit.' : s.key === 'day' ? 'Daily allowance, same as Weekly.' : fmt(s.left)+' left.'} View calculation."><span class="overview-limit-heading"><span class="overview-limit-label">${s.label}</span><span class="overview-limit-value"><strong class="comparison-value">${fmt(s.over > 0 ? s.over : s.left)}</strong><span>${s.over > 0 ? 'over limit' : s.key === 'day' ? 'allowance' : 'left'}</span></span></span>
-        <span class="overview-meter" role="progressbar" aria-label="${s.label} spending" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(s.percent)}" aria-valuetext="${fmt(s.spent)} spent of ${fmt(s.limit)} allowed${s.over > 0 ? ', '+fmt(s.over)+' over limit' : ''}"><i style="width:${s.percent.toFixed(2)}%"></i></span>
-        <span class="overview-limit-totals"><span>Spent</span><strong class="comparison-value overview-spent-amount">${fmt(s.spent)}</strong><span>Allowed</span><strong class="comparison-value">${fmt(s.limit)}</strong></span></button>`).join('')}
+      ${stats.map(s => {
+        const settings = loadSettings();
+        const badge = SpendingMeters.resolve(s.key, settings).badge;
+        const meter = SpendingMeters.render({period:s.key,spent:s.spent,allowed:s.limit,label:s.label+' spending'}, settings);
+        return `<button type="button" class="overview-limit${s.over > 0 ? ' is-over' : ''}" data-overview-limit="${s.key}" aria-label="${s.label}: ${fmt(s.spent)} spent of ${fmt(s.limit)} allowed. ${s.over > 0 ? fmt(s.over)+' over limit.' : s.key === 'day' ? 'Daily allowance, same as Weekly.' : fmt(s.left)+' left.'} View calculation."><span class="overview-limit-heading"><span class="overview-limit-label">${s.label}</span><span class="overview-limit-number-row${badge ? ' has-meter-badge' : ''}">${badge ? meter : ''}<span class="overview-limit-value"><strong class="comparison-value">${fmt(s.over > 0 ? s.over : s.left)}</strong><span>${s.over > 0 ? 'over limit' : s.key === 'day' ? 'allowance' : 'left'}</span></span></span></span>
+        ${badge ? '' : meter}
+        <span class="overview-limit-totals"><span>Spent</span><strong class="comparison-value overview-spent-amount">${fmt(s.spent)}</strong><span>Allowed</span><strong class="comparison-value">${fmt(s.limit)}</strong></span></button>`;
+      }).join('')}
       </div>${inputs.math.billMismatch ? `<button type="button" id="overview-reserve-review" class="overview-reserve-review"><span class="overview-reserve-dot" aria-hidden="true"></span><span>Bills reserve needs review</span>${arrow}</button>` : ''}${inputs.math.balance <= inputs.math.stopAt + inputs.math.bills ? '<p class="overview-reserve-note">Bills and buffer use your balance.</p>' : ''}
     </section>`}
     <div class="overview-columns">
@@ -6276,7 +6282,7 @@ function _ensureHaloUI() {
   }
   function prepare(root) {
     const scope=context(), animate=lastContext===scope;
-    navigation();controls(root,animate);lastContext=scope;
+    navigation();controls(root,animate);lastContext=scope;SpendingMeters.mount(root);
   }
   function sync() {
     frame=0;
@@ -6288,7 +6294,7 @@ function _ensureHaloUI() {
     const incoming=document.querySelector('#main-content .page-slide-panel:not([aria-hidden="true"])');
     if(_slidePendingHTML) {if(incoming)controls(incoming,animate);}
     else controls(document,animate);
-    lastContext=scope;
+    lastContext=scope;SpendingMeters.mount(document);
   }
   // Animate native disclosures without replacing their summary, inputs, focus
   // order or toggle events. Reduced-motion users retain native instant toggles.
@@ -9495,18 +9501,20 @@ function calcWeekly() {
   const planNote = document.getElementById('wk-plan-note');
   if (planNote) planNote.textContent = `${fmt(liveBalance)} balance − ${fmt(stopAt)} protected − ${fmt(bills)} bills = ${fmt(available)} for the month. Available weekly limit: ${fmt(perWeek)}. Your target can lower this limit; it never raises it.`;
   const _stats = [
-    ['Available daily', fmt(perDay)],
+    ['Available daily', fmt(perDay) + SpendingMeters.render({period:'day',spent:discretionarySpend(state.transactions.filter(t => t.date === today())),allowed:perDay,label:'Today spending'})],
     ['This month', fmt(available)],
     ['Balance',    fmt(liveBalance)],
   ].map(([l, v]) => `<div class="wk-stat"><span class="wk-stat-l">${l}</span><span class="wk-stat-v">${v}</span></div>`).join('');
+  const _weeklyMeter = SpendingMeters.render({period:'week',spent:weekNet,allowed:weekBudget,label:'This week spending'});
+  const _weeklyMeterBadge = SpendingMeters.resolve('week',loadSettings()).badge;
   liveEl.innerHTML = `
     <div class="week-tracker wk-hero">
       <div class="wt-header">
         <span class="wt-label">${_wkFailed ? 'Over your limit' : 'Left to spend this week'}</span>
         <span class="wt-dates">(Mon ${monLabel} – today)</span>
       </div>
-      <div class="wt-amounts">
-        <span class="wt-spent wk-hero-val" style="color:${barColor}">${_wkFailed ? '+' + fmt(weekNet - _effectivePerWeek) : fmt(_left)}</span>
+      <div class="wt-amounts${_weeklyMeterBadge ? ' wk-amount-meter-row' : ''}">
+        ${_weeklyMeterBadge ? _weeklyMeter : ''}<span class="wt-spent wk-hero-val" style="color:${barColor}">${_wkFailed ? '+' + fmt(weekNet - _effectivePerWeek) : fmt(_left)}</span>
       </div>
       <div class="wk-hero-sub">${fmt(weekNet)} spent of ${fmt(weekBudget)}${_wkFailed ? ' · over limit' : ''}</div>
       <div class="plan-facts">
@@ -9514,15 +9522,14 @@ function calcWeekly() {
         <div><span>Available weekly limit</span><strong>${fmt(summary.ceiling)}</strong></div>
       </div>
       <p class="code-hint">${summary.target > summary.ceiling ? 'Your target is above the available limit. Remaining spending uses the available limit.' : summary.target > 0 ? 'Remaining spending follows your target while protecting your bills and minimum balance.' : 'No target set. Remaining spending uses your available limit.'}</p>
-      <div class="progress-bar-bg">
-        <div class="progress-bar-fill" style="width:${Math.min(weekPct*100, 100).toFixed(1)}%;background:${barColor}"></div>
-      </div>
+      ${_weeklyMeterBadge ? '' : `<div class="wk-spending-meter">${_weeklyMeter}</div>`}
       <div class="wk-statrow">${_stats}</div>
       <div class="wt-txns-section">
         <button class="wt-txns-toggle">▼  show transactions</button>
         <div class="pw-week-txns wt-txns-body">${thisWeekTxnHtml}</div>
       </div>
     </div>`;
+  SpendingMeters.mount(liveEl);
   liveEl.querySelector('.wt-txns-toggle')?.addEventListener('click', function() {
     const body = this.nextElementSibling;
     const open = body.style.display !== 'block';
@@ -11302,6 +11309,8 @@ function renderSettings() {
           <div class="nav-pos-grid theme-font-options">${fontBtns}</div>
         </div>
 
+        ${SpendingMeters.settingsHtml(s)}
+
         <div class="set-row" data-keys="animation animations motion glitch splash haptics vibrate battery reduce effects still">
           <label class="form-label" style="margin-bottom:8px">Motion &amp; effects</label>
           <div class="form-row">
@@ -11505,6 +11514,7 @@ function _setApplyFilter() {
 }
 
 function attachSettings() {
+  SpendingMeters.bindSettings();
   // ── group headers + search ─────────────────────────────────────────────────
   document.querySelectorAll('.set-g-head').forEach(head => {
     head.addEventListener('click', () => {
@@ -15613,7 +15623,7 @@ window.addEventListener('popstate', () => {
     // ── auto-theme: update when system preference changes ─────────────────
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
       const s = loadSettings();
-      if ((s.theme || 'dark') === 'auto') applySettings();
+      if ((s.theme || 'dark') === 'auto') { applySettings(); rerenderKeepScroll(); }
     });
 
     // Re-run paycheck / contribution catch-up when the app regains focus.
