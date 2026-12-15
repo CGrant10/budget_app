@@ -1,5 +1,15 @@
 [
  {
+  "version": "5.80.1",
+  "date": "2026-12-15",
+  "changes": [
+   "Home, account summaries and bank comparison now share dated, cent-based balances. Future entries no longer count as money available today, and older amounts stored as text total consistently.",
+   "Match my bank separates Current / posted from Available, explains pending purchases and shows how the balance adds up. It highlights alternate balance types that match, similar entries and previous adjustments for review.",
+   "Comparing balances leaves financial records unchanged. Recording a difference now requires an explicit adjustment checkbox; changing the amount, date or balance type clears that choice.",
+   "Checking only some posted entries saves a review, with a clear reminder that unchecked entries still affect your account balance. Opening-balance guidance now explains where your recorded history begins."
+  ]
+ },
+ {
   "version": "5.80.0",
   "date": "2026-12-10",
   "changes": [

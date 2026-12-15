@@ -1,3 +1,19 @@
+# Bank balance consistency and comparison — v5.80.1
+
+**Result: passed.** Confirmed calculation bugs were reproduced with synthetic records; no personal bank or app amounts were provided, so the cause of the user's specific discrepancy remains unconfirmed.
+
+- A numeric-string income (`"25.00"`) previously made a100 opening balance plus25 income minus20 expense become `"10025.00-20"` on Home while bank comparison returned105. Dated, cent-based reads now produce105 everywhere without rewriting stored records.
+- Future income previously increased Accounts and net worth before it increased Home. Current account, debt, retirement and net-worth summaries now use transactions through today; Ledger's future timeline and all-time/monthly totals retain their intended scope. Net-worth caching advances at midnight.
+- Compare balance separates Available and Current / posted. Home shows the pending breakdown; matching offers an alternate basis when it matches exactly, an expandable balance equation, similar/pending-posted copy hints and previous-adjustment counts. These are review hints, never automatic edits.
+- A nonzero difference requires explicit inline adjustment consent. Amount/date/basis changes reset consent, Enter cannot bypass it, and consent is never restored from a draft. Review Ledger preserves the comparison draft. A subset match is labelled Save review and continues to state that unchecked entries affect the balance.
+- No transactions, opening balances, pending statuses or plans change during comparison or exact matching. An explicit adjustment appends one excluded Ledger entry using existing atomic save/stale-storage protection. Opening-balance help explains the start of recorded history.
+
+Evidence: `/workspace/setup-audit/bank-consistency-5801/`. `home-pending.png` and `bank-comparison.png` were visually inspected. Browser interactions verify numeric strings, future exclusion, basis suggestions, no-write comparisons, consent resets/Enter guard, draft return, explicit adjustment, pending clearing, duplicate hints and subset-review status. `layout-results.json` covers Home, Accounts and the scrollable comparison at320/390/1440px in Gengar/Bears/Light; consent and footer remain reachable, including200% text. No page exceptions.
+
+All16 Node suites pass, including the new balance-consistency suite covering exact cents, bills, transfers, refunds, adjustments, large ledgers, invalid-data refusal, signed credits and non-mutating reads. Existing matching suites retain quota rollback, stale-data protection and account-isolation coverage. Fresh v5801 service-worker offline/reload checks pass for current balances, pending breakdown, alternate basis, exact matches, draft persistence and unretained consent. Syntax and whitespace checks pass.
+
+---
+
 # Theme-matched spending meters — v5.80.0
 
 **final result: passed**

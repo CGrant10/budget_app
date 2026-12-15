@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.80.0';
+const VERSION = '5.80.1';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -128,7 +128,7 @@ async function _loadChangelog() {
 }
 
 const CHANGELOG_FALLBACK = [
-  { version: VERSION, date: '2026-12-10', changes: [
+  { version: VERSION, date: '2026-12-15', changes: [
     "See the full release notes on the About screen.",
   ]},
 ];
@@ -2760,12 +2760,15 @@ let _netWorthCache = null; // { key, result } — memo for getNetWorth()
 function totals() {
   if (_totalsCache && _totalsCache.ver === _calcVer) return _totalsCache.result;
   let income = 0, expense = 0;
-  const bycat = {};
+  const centsByCategory = Object.create(null);
   for (const t of state.transactions) {
-    if (t.type === 'income') { income += t.amount; }
-    else { expense += t.amount; bycat[t.category] = (bycat[t.category] || 0) + t.amount; }
+    const amount = bankMatchCents(t.amount);
+    if (amount === null || amount < 0) continue;
+    if (t.type === 'income') income += amount;
+    else if (t.type === 'expense') { expense += amount; centsByCategory[t.category] = (centsByCategory[t.category] || 0) + amount; }
   }
-  const result = { income, expense, bycat };
+  const bycat = Object.fromEntries(Object.entries(centsByCategory).map(([key,value]) => [key,value/100]));
+  const result = {income:income/100,expense:expense/100,bycat};
   _totalsCache = { ver: _calcVer, result };
   return result;
 }
@@ -3092,6 +3095,7 @@ function dashboardMonthBills(bills, month) {
 function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
   const period=dashboardMonthContext(dashMonth);
   const stats = dashboardLimitStats(inputs);
+  const balanceDetails = accountBalanceSummary(state.transactions,state.startingBalance,period.asOf);
   const cashflow=period.past ? dashboardMonthCashflow(state.transactions,period.month) : null;
   const bills = period.past ? dashboardMonthBills(state.bills,period.month) : dashboardUpcomingBills(state.bills);
   const overdue = bills.filter(b => b.days < 0).length;
@@ -3107,7 +3111,7 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
     <header class="overview-heading"><div class="overview-identity"><img class="overview-mark" src="${mascotSrc()}" alt=""><div><h1>${period.past ? 'Month in review' : 'Today, at a glance'}</h1></div></div><button type="button" class="overview-privacy dash-privacy-btn" id="dash-privacy-btn" aria-label="Toggle balance privacy" aria-pressed="${_amountsHidden()}">${_eyeIconSvg(_amountsHidden())}</button></header>
     <nav class="overview-month-nav" aria-label="Dashboard month"><button type="button" id="dash-month-prev" class="overview-month-arrow" aria-label="Previous month"${period.month <= '1900-01' ? ' disabled' : ''}>${arrow}</button><label><span class="sr-only">Dashboard month</span><input type="month" id="dash-month-select" value="${period.month}" min="1900-01" max="${period.current}" aria-label="Dashboard month"></label><button type="button" id="dash-month-next" class="overview-month-arrow" aria-label="Next month"${!period.past ? ' disabled' : ''}>${arrow}</button>${period.past ? '<button type="button" class="overview-month-current" id="dash-month-current" aria-label="Back to this month">This month</button>' : ''}</nav>
     <section class="overview-balance" aria-label="Account balance and seven-day history">
-      ${period.past ? `<div class="overview-balance-main"><span class="overview-eyebrow">Recorded month-end balance</span><strong class="overview-balance-amount comparison-value${balance<0?' is-negative':''}">${fmt(balance)}</strong></div>` : `<button type="button" class="overview-balance-main overview-balance-match" id="overview-match-bank" aria-label="Match this account balance with your bank"><span class="overview-balance-label"><span class="overview-eyebrow">${state.transactions.some(isPendingPurchase) ? 'Available balance' : 'Account balance'}</span><span class="overview-balance-action">Match bank ${arrow}</span></span><strong class="overview-balance-amount comparison-value${balance < 0 ? ' is-negative' : ''}">${fmt(balance)}</strong></button>`}
+      ${period.past ? `<div class="overview-balance-main"><span class="overview-eyebrow">Recorded month-end balance</span><strong class="overview-balance-amount comparison-value${balance<0?' is-negative':''}">${fmt(balance)}</strong></div>` : `<button type="button" class="overview-balance-main overview-balance-match" id="overview-match-bank" aria-label="Match this account balance with your bank"><span class="overview-balance-label"><span class="overview-eyebrow">${balanceDetails.invalid ? 'Balance needs review' : balanceDetails.pending ? 'Available balance' : 'Account balance'}</span><span class="overview-balance-action">Match bank ${arrow}</span></span><strong class="overview-balance-amount comparison-value${balance < 0 ? ' is-negative' : ''}">${fmt(balance)}</strong>${balanceDetails.invalid ? '<span class="overview-bank-details">Some recorded values need review before matching.</span>' : balanceDetails.pending ? `<span class="overview-bank-details comparison-value">Current / posted ${fmt(balanceDetails.posted)} · Pending ${fmt(balanceDetails.pendingAmount)}</span>` : ''}</button>`}
       <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}</span><span>${shortDate(history[3].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
     </section>
     ${period.past ? `<section class="overview-month-cash" aria-label="Recorded monthly cash flow"><div><span>Money in</span><strong class="comparison-value">${fmt(cashflow.income)}</strong></div><div><span>Money out</span><strong class="comparison-value">${fmt(cashflow.expense)}</strong></div><p class="comparison-value">Net change ${cashflow.net < 0 ? '−' : '+'}${fmt(Math.abs(cashflow.net))} · recorded cash movements</p></section>` : `    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2><div class="overview-quickbar" aria-label="Daily and weekly limits">
@@ -3194,13 +3198,16 @@ function monthTotals(monthStr) {
   const key = monthStr + '|' + _calcVer;
   if (_monthCache[key]) return _monthCache[key];
   let income = 0, expense = 0;
-  const bycat = {};
+  const centsByCategory = Object.create(null);
   for (const t of state.transactions) {
     if (!t.date || !t.date.startsWith(monthStr)) continue;
-    if (t.type === 'income') { income += t.amount; }
-    else { expense += t.amount; bycat[t.category] = (bycat[t.category] || 0) + t.amount; }
+    const amount = bankMatchCents(t.amount);
+    if (amount === null || amount < 0) continue;
+    if (t.type === 'income') income += amount;
+    else if (t.type === 'expense') { expense += amount; centsByCategory[t.category] = (centsByCategory[t.category] || 0) + amount; }
   }
-  const result = { income, expense, bycat };
+  const bycat = Object.fromEntries(Object.entries(centsByCategory).map(([category,value])=>[category,value/100]));
+  const result = {income:income/100,expense:expense/100,bycat};
   // Prune old keys (keep cache from growing unbounded across month browsing)
   const keys = Object.keys(_monthCache);
   if (keys.length > 12) delete _monthCache[keys[0]];
@@ -4206,6 +4213,30 @@ function bankMatchCents(value) {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
+// One dated, cent-based balance for Home, account summaries and bank comparison.
+// Pending purchases reserve cash once; future entries are a forecast, not cash today.
+function accountBalanceSummary(transactions, opening, asOf, debt = false) {
+  const openingCents = bankMatchCents(opening ?? 0);
+  let invalid = openingCents === null || !bankMatchDate(asOf) ? 1 : 0;
+  let income = 0, postedExpense = 0, pendingExpense = 0, pending = 0, future = 0;
+  for (const transaction of transactions || []) {
+    if (!transaction || !bankMatchDate(transaction.date)) { invalid++; continue; }
+    if (transaction.date > asOf) { future++; continue; }
+    const amount = bankMatchCents(transaction.amount);
+    if (!['income','expense'].includes(transaction.type) || amount === null || amount < 0) { invalid++; continue; }
+    if (transaction.type === 'income') income += amount;
+    else if (isPendingPurchase(transaction)) { pendingExpense += amount; pending++; }
+    else postedExpense += amount;
+  }
+  const direction = debt ? -1 : 1;
+  const posted = (openingCents ?? 0) + direction * (income - postedExpense);
+  const available = posted - direction * pendingExpense;
+  if (![income,postedExpense,pendingExpense,posted,available].every(Number.isSafeInteger)) invalid++;
+  return {valid:invalid === 0,invalid,opening:(openingCents ?? 0)/100,income:income/100,
+    postedExpense:postedExpense/100,pendingAmount:pendingExpense/100,pending,future,
+    posted:posted/100,available:available/100};
+}
+
 function bankMatchDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
   const date = new Date(value + 'T12:00:00Z');
@@ -4220,7 +4251,7 @@ function bankMatchKey(transaction, duplicate = false) {
 function bankMatchRows(transactions, asOf) {
   if (!bankMatchDate(asOf)) return [];
   return (transactions || []).flatMap((transaction, index) => {
-    if (isPendingPurchase(transaction) || !bankMatchDate(transaction.date) || transaction.date > asOf ||
+    if (!transaction || isPendingPurchase(transaction) || !bankMatchDate(transaction.date) || transaction.date > asOf ||
         !['income', 'expense'].includes(transaction.type)) return [];
     const cents = bankMatchCents(transaction.amount);
     return cents !== null && cents >= 0 ? [{ transaction, index, cents }] : [];
@@ -4244,7 +4275,7 @@ function bankMatchSummary(transactions, opening, debt, asOf, target, selected) {
   if (openingCents === null || targetCents === null || !bankMatchDate(asOf)) return null;
   const rows = bankMatchRows(transactions, asOf);
   // Refuse to silently ignore malformed recorded amounts/dates in imported data.
-  const invalid = (transactions || []).some(t => !bankMatchDate(t.date) ||
+  const invalid = (transactions || []).some(t => !t || !bankMatchDate(t.date) ||
     (t.date <= asOf && (!['income', 'expense'].includes(t.type) || bankMatchCents(t.amount) === null || bankMatchCents(t.amount) < 0)));
   if (invalid) return null;
   let cleared = openingCents, recorded = openingCents, count = 0;
@@ -4268,21 +4299,38 @@ function bankBalancePreview(transactions, opening, debt, asOf, target, balanceBa
   const targetCents = bankMatchCents(raw.replace(/,/g, ''));
   if (targetCents === null) return null;
   const rows = bankMatchRows(transactions, asOf), selected = new Set(rows.map(row => row.index));
-  const posted = bankMatchSummary(transactions, opening, debt, asOf, 0, selected);
-  if (!posted) return null;
-  const pending = (transactions || []).filter(t => t.date <= asOf && isPendingPurchase(t));
-  let pendingCents = 0;
-  for (const transaction of pending) {
-    const cents = bankMatchCents(transaction.amount);
-    if (cents === null || cents < 0) return null;
-    pendingCents += cents;
-  }
-  const currentCents = bankMatchCents(posted.recorded) - (balanceBasis === 'available' ? pendingCents : 0);
+  const summary = accountBalanceSummary(transactions, opening, asOf, debt);
+  if (!summary.valid) return null;
+  const pendingCents = bankMatchCents(summary.pendingAmount);
+  const currentCents = bankMatchCents(balanceBasis === 'available' ? summary.available : summary.posted);
   const postedTargetCents = targetCents + (balanceBasis === 'available' ? pendingCents : 0);
   const differenceCents = targetCents - currentCents;
   if (![pendingCents,currentCents,postedTargetCents,differenceCents].every(Number.isSafeInteger)) return null;
-  return {selected, bank:targetCents/100, current:currentCents/100, posted:posted.recorded,
-    postedTarget:postedTargetCents/100, difference:differenceCents/100, pending:pending.length, pendingAmount:pendingCents/100};
+  return {selected, bank:targetCents/100, current:currentCents/100, posted:summary.posted,
+    postedTarget:postedTargetCents/100, difference:differenceCents/100, pending:summary.pending, pendingAmount:pendingCents/100};
+}
+
+function bankMatchDiagnostics(transactions, opening, debt, asOf, target, basis) {
+  const summary = accountBalanceSummary(transactions,opening,asOf,debt);
+  const comparison = bankBalancePreview(transactions,opening,debt,asOf,target,basis);
+  const groups = new Map();
+  let adjustments = 0;
+  for (const transaction of transactions || []) {
+    if (!transaction || !bankMatchDate(transaction.date) || transaction.date > asOf) continue;
+    const amount = bankMatchCents(transaction.amount);
+    if (amount === null || amount < 0 || !['income','expense'].includes(transaction.type)) continue;
+    const key = bankMatchKey(transaction,true);
+    const group = groups.get(key) || {count:0,pending:0};
+    group.count++; if (isPendingPurchase(transaction)) group.pending++;
+    groups.set(key,group);
+    if (transaction._bankAdjustment) adjustments++;
+  }
+  const duplicates = [...groups.values()].filter(group=>group.count > 1);
+  const mixedPending = duplicates.filter(group=>group.pending > 0 && group.pending < group.count).length;
+  const otherBasis = basis === 'available' ? 'posted' : 'available';
+  const alternative = !debt && comparison ? bankBalancePreview(transactions,opening,false,asOf,target,otherBasis) : null;
+  return {summary,comparison,duplicateGroups:duplicates.length,mixedPending,adjustments,
+    matchingBasis:comparison?.difference !== 0 && alternative?.difference === 0 ? otherBasis : null};
 }
 
 function bankPendingStamp(transactions, asOf) {
@@ -4294,13 +4342,13 @@ function bankLedgerStamp(transactions, opening, asOf) {
 }
 
 function bankMatchStatus() {
-  if (state.reconciliationDraft) return state.reconciliationDraft.mode === 'quick' ? 'Unfinished balance update saved on this device.' : 'Unfinished bank review saved on this device.';
+  if (state.reconciliationDraft) return state.reconciliationDraft.mode === 'quick' ? 'Unfinished balance comparison saved on this device.' : 'Unfinished bank review saved on this device.';
   const checkpoint = state.reconciliation;
-  if (!checkpoint || !bankMatchDate(checkpoint.asOf) || bankMatchCents(checkpoint.balance) === null) return 'Check posted transactions against your bank.';
+  if (!checkpoint || !bankMatchDate(checkpoint.asOf) || bankMatchCents(checkpoint.balance) === null) return 'Compare recorded and bank balances using the same balance type.';
   const available = checkpoint.balanceBasis === 'available' && bankMatchCents(checkpoint.bankBalance) !== null;
   const changed = checkpoint.stamp !== bankLedgerStamp(state.transactions, state.startingBalance || 0, checkpoint.asOf) ||
     (available && checkpoint.pendingStamp !== bankPendingStamp(state.transactions,checkpoint.asOf));
-  return `Last matched ${checkpoint.asOf} · ${fmt(available ? checkpoint.bankBalance : checkpoint.balance)}${available ? ' available' : ''}${changed ? ' · Ledger changed; review again' : ''}`;
+  return `Last ${checkpoint.reviewOnly ? 'reviewed' : 'matched'} ${checkpoint.asOf} · ${fmt(available ? checkpoint.bankBalance : checkpoint.balance)}${available ? ' available' : ' current / posted'}${checkpoint.reviewOnly ? ' · unchecked entries remain in your balance' : ''}${changed ? ' · Ledger changed; review again' : ''}`;
 }
 
 function saveBankMatch({ accountId, transactions, opening, asOf, target, selected, expectedStorage, adjustmentReason = null, balanceBasis = 'posted' }) {
@@ -4340,7 +4388,7 @@ function saveBankMatch({ accountId, transactions, opening, asOf, target, selecte
     result = bankMatchSummary(state.transactions, opening || 0, debt, asOf, postedTarget, finalSelected);
   }
   state.reconciliationDraft = null;
-  state.reconciliation = { asOf, balance: bankMatchCents(postedTarget) / 100, balanceBasis,
+  state.reconciliation = { asOf, balance: bankMatchCents(postedTarget) / 100, balanceBasis, reviewOnly:result.unchecked > 0,
     ...(availablePreview ? {bankBalance:availablePreview.bank, pendingStamp:bankPendingStamp(state.transactions,asOf)} : {}), savedAt: new Date().toISOString(),
     matched: bankMatchRows(state.transactions, asOf).filter(row => finalSelected.has(row.index)).map(row => bankMatchKey(row.transaction)),
     stamp: bankLedgerStamp(state.transactions, opening || 0, asOf) };
@@ -4371,13 +4419,17 @@ function showReconcileModal() {
   overlay.className = 'bank-match-overlay';
   overlay.innerHTML = `<section class="reconcile-card bank-match-card" role="dialog" aria-modal="true" aria-labelledby="bank-match-title">
     <header class="bank-match-heading"><div><h2 id="bank-match-title">Match my bank</h2><p>${_escHtml(account?.name || 'Account')}</p></div><button type="button" id="reconcile-cancel" class="bank-match-close" aria-label="Close bank review">×</button></header>
-    <div class="bank-match-modes" role="group" aria-label="Bank matching method"><button type="button" data-bank-mode="quick">Update balance</button><button type="button" data-bank-mode="review">Review entries</button></div>
+    <div class="bank-match-modes" role="group" aria-label="Bank matching method"><button type="button" data-bank-mode="quick">Compare balance</button><button type="button" data-bank-mode="review">Review entries</button></div>
     <div class="bank-match-body bank-quick-body" id="reconcile-quick-body">
-      <p class="bank-match-help">Enter the balance shown by your bank. Preview the difference, then update your app balance.</p>
-      <div class="bank-quick-label"><label for="reconcile-quick-input">Bank ${debt ? 'balance owed' : 'balance'} ($)</label>${debt ? '<input type="hidden" id="reconcile-quick-basis" value="posted">' : `<select id="reconcile-quick-basis" class="form-input" aria-label="Bank balance type"><option value="available"${quickBalanceBasis !== 'posted' ? ' selected' : ''}>Available</option><option value="posted"${quickBalanceBasis === 'posted' ? ' selected' : ''}>Posted</option></select>`}</div>
+      <p class="bank-match-help">Compare the same account, date and balance type. A difference does not change your Ledger.</p>
+      <div class="bank-quick-label"><label for="reconcile-quick-input">Bank ${debt ? 'balance owed' : 'balance'} ($)</label>${debt ? '<input type="hidden" id="reconcile-quick-basis" value="posted">' : `<select id="reconcile-quick-basis" class="form-input" aria-label="Bank balance type"><option value="available"${quickBalanceBasis !== 'posted' ? ' selected' : ''}>Available</option><option value="posted"${quickBalanceBasis === 'posted' ? ' selected' : ''}>Current / posted</option></select>`}</div>
       <input type="text" id="reconcile-quick-input" class="form-input bank-quick-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0.00" value="${_escHtml(String(quick.target ?? ''))}">
       <div id="reconcile-quick-summary" class="bank-match-summary" aria-live="polite"></div>
       <p id="reconcile-quick-pending" class="bank-match-help"></p>
+      <div id="reconcile-quick-explanation" class="bank-match-explanation" aria-live="polite"></div>
+      <details class="bank-match-resolution"><summary>How this balance adds up</summary><div id="reconcile-quick-breakdown"></div><p class="bank-match-help">Opening balance belongs before your first recorded entry. Future entries are excluded. Bank deposit holds, card authorizations, tips, interest or fees can also differ from what is recorded here.</p></details>
+      <button type="button" id="reconcile-quick-ledger" class="bank-match-more">Review Ledger entries</button>
+      <label class="bank-match-consent" id="reconcile-quick-consent-row" hidden><input type="checkbox" id="reconcile-quick-consent"><span id="reconcile-quick-consent-text"></span></label>
       <details class="bank-match-resolution"><summary>Date &amp; adjustment note</summary><label class="bank-match-help">As of<input type="date" id="reconcile-quick-date" class="form-input" value="${quickDate}" max="${today()}"></label><label class="bank-match-help">Note (optional)<input type="text" id="reconcile-quick-note" class="form-input" maxlength="160" placeholder="Bank balance adjustment" value="${_escHtml(String(quick.note || ''))}"></label></details>
     </div>
     <div class="bank-match-body" id="reconcile-review-body" hidden>
@@ -4395,7 +4447,7 @@ function showReconcileModal() {
       <details class="bank-match-resolution"><summary>Review details</summary><p class="bank-match-help">Opening balance: ${fmt(opening || 0)}${debt ? ' owed' : ''}. Bills and transfers count once. Unchecked entries stay in Ledger and your budget. Your review saves on this device, including when you add a missing transaction.</p><button type="button" id="reconcile-discard" class="bank-match-more">Discard this draft</button></details>
     </div>
     <p id="reconcile-error" role="alert" class="bank-match-error bank-match-shared-error"></p><button type="button" id="reconcile-close-unsaved" class="bank-match-more" hidden>Close without saving draft</button>
-    <footer class="bank-match-footer bank-quick-footer" id="reconcile-quick-footer"><p id="reconcile-quick-result">Enter your bank balance.</p><button type="button" id="reconcile-quick-save" class="btn-primary" disabled>Update balance</button></footer>
+    <footer class="bank-match-footer bank-quick-footer" id="reconcile-quick-footer"><p id="reconcile-quick-result">Enter your bank balance.</p><button type="button" id="reconcile-quick-save" class="btn-primary" disabled>Save match</button></footer>
     <footer class="bank-match-footer" id="reconcile-review-footer" hidden><p id="reconcile-result">Enter a balance to compare.</p><button type="button" id="reconcile-save" class="btn-primary" disabled>Save match</button></footer>
   </section>`;
   document.body.appendChild(overlay);
@@ -4404,6 +4456,7 @@ function showReconcileModal() {
   const error = overlay.querySelector('#reconcile-error');
   const quickInput=overlay.querySelector('#reconcile-quick-input'), quickAsOf=overlay.querySelector('#reconcile-quick-date');
   const quickBasis=overlay.querySelector('#reconcile-quick-basis'), quickNote=overlay.querySelector('#reconcile-quick-note'), quickSave=overlay.querySelector('#reconcile-quick-save');
+  const quickConsent = overlay.querySelector('#reconcile-quick-consent');
   let visible = [], filtered = [], limit = 100, completed = false, draftTimer = null, dirty = !!draft;
   function saveDraft() {
     clearTimeout(draftTimer);
@@ -4422,19 +4475,37 @@ function showReconcileModal() {
   function refreshQuick() {
     const result = bankBalancePreview(transactions, opening || 0, debt, quickAsOf.value, quickInput.value, quickBasis.value);
     const current = result || bankBalancePreview(transactions, opening || 0, debt, quickAsOf.value, 0, quickBasis.value);
+    const diagnostics = bankMatchDiagnostics(transactions,opening || 0,debt,quickAsOf.value,quickInput.value,quickBasis.value);
+    const summary = diagnostics.summary;
     const valid = !!result && quickAsOf.value <= today();
-    quickSave.disabled = !valid;
-    quickSave.textContent = valid && result.difference === 0 ? 'Save match' : 'Update balance';
-    const label = debt ? 'Posted balance owed' : quickBasis.value === 'available' ? 'App available balance' : 'App posted balance';
-    overlay.querySelector('#reconcile-quick-summary').innerHTML = `<div><span>${label}</span><strong>${current ? fmt(current.current) : '—'}</strong></div><div class="bank-match-difference"><span>${result?.difference === 0 ? 'Balances match' : 'Adjustment'}</span><strong>${result ? (result.difference < 0 ? '−' : result.difference > 0 ? '+' : '')+fmt(Math.abs(result.difference)) : '—'}</strong></div>`;
+    const adjusting = valid && result.difference !== 0;
+    overlay.querySelector('#reconcile-quick-consent-row').hidden = !adjusting;
+    if (!adjusting) quickConsent.checked = false;
+    quickSave.disabled = !valid || (adjusting && !quickConsent.checked);
+    quickSave.textContent = adjusting ? 'Record adjustment' : 'Save match';
+    overlay.querySelector('#reconcile-quick-consent-text').textContent = adjusting
+      ? `Add a ${fmt(Math.abs(result.difference))} balance adjustment to Ledger. I have reviewed the difference.` : '';
+    const label = debt ? 'App posted balance owed' : quickBasis.value === 'available' ? 'App available balance' : 'App current / posted';
+    overlay.querySelector('#reconcile-quick-summary').innerHTML = `<div><span>${label}</span><strong>${current ? fmt(current.current) : '—'}</strong></div><div class="bank-match-difference"><span>${result?.difference === 0 ? 'Balances match' : 'Difference to review'}</span><strong>${result ? (result.difference < 0 ? '−' : result.difference > 0 ? '+' : '')+fmt(Math.abs(result.difference)) : '—'}</strong></div>`;
     overlay.querySelector('#reconcile-quick-summary').classList.toggle('is-matched',valid && result.difference === 0);
     overlay.querySelector('#reconcile-quick-pending').textContent = current?.pending
-      ? `${fmt(current.pendingAmount)} pending ${quickBasis.value === 'available' ? 'included in this available balance' : 'excluded from this posted balance'}. Pending entries stay pending.`
-      : debt ? 'Use the balance owed, not available credit. A negative amount means your account has a credit.' : 'Available includes pending purchases recorded in this app. Posted excludes them.';
+      ? debt ? `${fmt(current.pendingAmount)} pending charges are excluded from the posted balance owed.`
+        : `Current / posted ${fmt(summary.posted)} − pending ${fmt(summary.pendingAmount)} = available ${fmt(summary.available)}. Home shows available.`
+      : debt ? 'Compare balance owed. Available credit is a different figure.' : 'No pending purchases recorded through this date. Current and available are equal in the app.';
+    const notes = [];
+    if (diagnostics.matchingBasis) notes.push(`<p>Your bank amount matches the app’s <strong>${diagnostics.matchingBasis === 'posted' ? 'current / posted' : 'available'}</strong> balance. Check the label in your bank before adjusting.</p><button type="button" class="bank-match-more" data-bank-compare-basis="${diagnostics.matchingBasis}">Compare ${diagnostics.matchingBasis === 'posted' ? 'Current / posted' : 'Available'} instead</button>`);
+    if (adjusting && summary.pending) notes.push('<p>Check pending amounts first. Holds and final posted amounts can differ; update the existing purchase when it clears.</p>');
+    if (adjusting && diagnostics.duplicateGroups) notes.push(`<p>${diagnostics.duplicateGroups} group${diagnostics.duplicateGroups === 1 ? '' : 's'} of similar entries to review${diagnostics.mixedPending ? '; includes pending and posted copies' : ''}. Similar purchases may be legitimate.</p>`);
+    if (adjusting && diagnostics.adjustments) notes.push(`<p>${diagnostics.adjustments} previous bank adjustment${diagnostics.adjustments === 1 ? ' is' : 's are'} already included. Adding a missing purchase after correcting its balance can count the same money twice.</p>`);
+    if (summary.invalid) notes.push(`<p>${summary.invalid} invalid balance or Ledger value${summary.invalid === 1 ? ' needs' : 's need'} review before matching.</p>`);
+    overlay.querySelector('#reconcile-quick-explanation').innerHTML = notes.join('');
+    const rows = [[debt ? 'Opening amount owed' : 'Opening balance',summary.opening],['Recorded income',summary.income],['Posted expenses',summary.postedExpense],['Current / posted',summary.posted],['Pending purchases',summary.pendingAmount],[debt ? 'Including pending charges' : 'Available balance',summary.available]];
+    overlay.querySelector('#reconcile-quick-breakdown').innerHTML = `<dl class="bank-balance-breakdown">${rows.map(([name,value])=>`<div><dt>${name}</dt><dd>${fmt(value)}</dd></div>`).join('')}</dl>${summary.future ? `<p class="bank-match-help">${summary.future} future-dated entr${summary.future === 1 ? 'y is' : 'ies are'} excluded from this balance.</p>` : ''}${quickAsOf.value !== today() ? '<p class="bank-match-help">Older dates use the pending statuses currently recorded in the app.</p>' : ''}`;
     overlay.querySelector('#reconcile-quick-result').textContent = !bankMatchDate(quickAsOf.value) || quickAsOf.value > today()
-      ? 'Choose today or an earlier date.' : !current ? 'Review the opening balance and any invalid Ledger dates or amounts first.' : !result ? (quickInput.value.trim() ? 'Enter a valid amount, such as 1,234.56.' : 'Enter your bank balance.')
-      : result.difference === 0 ? 'Already matched. Your transactions stay unchanged.'
-      : `Records a ${fmt(Math.abs(result.difference))} ${((result.difference > 0) !== debt) ? 'income' : 'expense'} adjustment. Your ${debt ? 'posted balance owed' : quickBasis.value+' balance'} becomes ${fmt(result.bank)}${quickAsOf.value === today() ? '' : ' as of '+quickAsOf.value}. Excluded from weekly spending.`;
+      ? 'Choose today or an earlier date.' : !current ? 'Review the opening balance and invalid Ledger dates or amounts first.' : !result ? (quickInput.value.trim() ? 'Enter a valid amount, such as 1,234.56.' : 'Enter your bank balance.')
+      : result.difference === 0 ? `Matches this balance type. ${quickBasis.value === 'posted' && summary.pending && !debt ? 'Home is lower by recorded pending purchases.' : 'Your transactions stay unchanged.'}`
+      : !quickConsent.checked ? 'Review the difference above. A balance adjustment is optional and changes your Ledger.'
+      : `Records a ${fmt(Math.abs(result.difference))} ${((result.difference > 0) !== debt) ? 'income' : 'expense'} adjustment. ${debt ? 'Posted balance owed' : 'App '+quickBasis.value+' balance'} becomes ${fmt(result.bank)}${quickAsOf.value === today() ? '' : ' as of '+quickAsOf.value}. Excluded from weekly spending.`;
     queueDraft();
   }
   function setMode(next, focus = true) {
@@ -4448,12 +4519,23 @@ function showReconcileModal() {
     queueDraft();
   }
   overlay.querySelectorAll('[data-bank-mode]').forEach(button=>button.addEventListener('click',()=>{dirty=true;setMode(button.dataset.bankMode);}));
-  for (const field of [quickInput,quickAsOf,quickBasis,quickNote]) field.addEventListener('input',()=>{dirty=true;refreshQuick();});
-  quickBasis.addEventListener('change',()=>{dirty=true;refreshQuick();});
+  for (const field of [quickInput,quickAsOf,quickBasis]) field.addEventListener('input',()=>{dirty=true;quickConsent.checked=false;refreshQuick();});
+  quickBasis.addEventListener('change',()=>{dirty=true;quickConsent.checked=false;refreshQuick();});
+  quickNote.addEventListener('input',()=>{dirty=true;refreshQuick();});
+  quickConsent.addEventListener('change',refreshQuick);
+  overlay.querySelector('#reconcile-quick-explanation').addEventListener('click',event=>{
+    const button=event.target.closest('[data-bank-compare-basis]');
+    if (!button) return;
+    quickBasis.value=button.dataset.bankCompareBasis;dirty=true;quickConsent.checked=false;refreshQuick();
+  });
+  overlay.querySelector('#reconcile-quick-ledger').addEventListener('click',()=>{
+    dirty=true;if(!close())return;
+    ledgerStatusFilter='all';ledgerFilter='';ledgerCatFilter='';ledgerTypeFilter='all';ledgerAllAccounts=false;ledgerDateFrom='';ledgerDateTo='';ledgerView='transactions';showTab('ledger');
+  });
   quickInput.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();if(!quickSave.disabled)quickSave.click();}});
   quickSave.addEventListener('click',()=>{
     const result=bankBalancePreview(transactions,opening||0,debt,quickAsOf.value,quickInput.value,quickBasis.value);
-    if (!result || quickSave.disabled) return;
+    if (!result || quickSave.disabled || (result.difference !== 0 && !quickConsent.checked)) return;
     quickSave.disabled=true;
     try { saveBankMatch({accountId,transactions,opening,asOf:quickAsOf.value,target:result.bank,selected:result.selected,expectedStorage,
       balanceBasis:quickBasis.value,adjustmentReason:result.difference!==0 ? quickNote.value.trim() || 'Bank balance adjustment' : null}); }
@@ -4471,7 +4553,7 @@ function showReconcileModal() {
     if (!canAdjust) consent.checked = false;
     const adjusting = canAdjust && consent.checked && !!reason.value.trim();
     save.disabled = !valid || (result.difference !== 0 && !adjusting);
-    save.textContent = adjusting ? 'Add adjustment & match' : 'Save match';
+    save.textContent = adjusting ? 'Add adjustment & match' : result?.unchecked ? 'Save review' : 'Save match';
     queueDraft();
     const rows = bankMatchRows(transactions, date.value), checked = rows.filter(row => selected.has(row.index)).length;
     overlay.querySelector('#reconcile-count').textContent = `${checked} of ${rows.length} checked`;
@@ -4486,7 +4568,7 @@ function showReconcileModal() {
       : '';
     const message = !bankMatchDate(date.value) || date.value > today() ? 'Choose today or an earlier statement date.'
       : !result ? (input.value === '' ? 'Enter your posted bank balance.' : 'Check your balance and any invalid Ledger entries.')
-      : result.difference === 0 ? `Balances match · ${result.unchecked} unchecked${result.future ? ` · ${result.future} later entries excluded` : ''}`
+      : result.difference === 0 ? `${result.unchecked ? 'Checked entries match; unchecked entries still affect the app balance' : 'Balances match'} · ${result.unchecked} unchecked${result.future ? ` · ${result.future} later entries excluded` : ''}`
       : `Bank is ${fmt(Math.abs(result.difference))} ${result.difference > 0 ? (debt ? 'more owed' : 'higher') : (debt ? 'less owed' : 'lower')}.${result.unchecked ? ` Review ${result.unchecked} unchecked ${result.unchecked === 1 ? 'entry' : 'entries'}.` : ' Add missing entries or review the difference below.'}`;
     overlay.querySelector('#reconcile-result').textContent = message;
     overlay.querySelector('#reconcile-diff').classList.toggle('is-matched', valid && result.difference === 0);
@@ -4537,7 +4619,7 @@ function showReconcileModal() {
     try { saveBankMatch({ accountId, transactions, opening, asOf: date.value, target: input.value, selected, expectedStorage,
       adjustmentReason:adjusting ? overlay.querySelector('#reconcile-adjustment-reason').value : null }); }
     catch (e) { error.textContent = e.message; refreshSummary(); return; }
-    completed = true; clearTimeout(draftTimer); close(); render(); _toast(adjusting ? '✓ Adjustment recorded and bank matched.' : '✓ Bank match saved. Your transactions are unchanged.');
+    completed = true; clearTimeout(draftTimer); close(); render(); _toast(adjusting ? '✓ Adjustment recorded and bank matched.' : state.reconciliation?.reviewOnly ? '✓ Review saved. Unchecked entries still affect your balance.' : '✓ Bank match saved. Your transactions are unchanged.');
   });
   refreshEntries(); refreshQuick(); setMode(mode,false);
 }
@@ -5290,28 +5372,18 @@ function checkNotesAlert() {
 // ── net worth ──────────────────────────────────────────────────────────────
 function getNetWorth() {
   // Re-parsing every account's full localStorage blob is the costly part. The
-  // only things that change a balance are a _save() (bumps _calcVer) or an
-  // account add/remove/type-change (changes the signature below), so memoize on
-  // both and skip the parse on repeat dashboard/accounts renders.
-  const key = _calcVer + '|' + state.accounts.map(a => a.id + ':' + a.type + ':' + a.name).join('|');
+  // Balance changes follow saves, account changes or a new day making a future
+  // entry current. Include all three in the key and skip parsing on repeat renders.
+  const key = _calcVer + '|' + today() + '|' + state.accounts.map(a => a.id + ':' + a.type + ':' + a.name).join('|');
   if (_netWorthCache && _netWorthCache.key === key) return _netWorthCache.result;
   const items = state.accounts.map(a => {
     const d = JSON.parse(localStorage.getItem(accountDataKey(a.id)) || '{}');
-    const txns = d.transactions || [];
-    const startingBal = parseFloat(d.startingBalance) || 0;
-    let income = 0, expense = 0;
-    for (const t of txns) {
-      if (t.type === 'income') income += t.amount;
-      else expense += t.amount;
-    }
     const isDebt = a.type === 'credit' || a.type === 'loan';
-    // For credit/loan: startingBal is existing debt; expenses increase debt, income (payments) reduce it
-    const balance = isDebt
-      ? -(startingBal + expense - income)   // net worth contribution is negative
-      : startingBal + income - expense;
+    const summary = accountBalanceSummary(d.transactions || [], d.startingBalance || 0, today(), isDebt);
+    const balance = isDebt ? -summary.available : summary.available;
     return { name: a.name, balance, type: a.type };
   });
-  const total = items.reduce((s, a) => s + a.balance, 0);
+  const total = items.reduce((sum, account) => sum + (bankMatchCents(account.balance) || 0), 0) / 100;
   _netWorthCache = { key, result: { accounts: items, total } };
   return _netWorthCache.result;
 }
@@ -5322,11 +5394,12 @@ function calcRunningBalances() {
   const sorted = state.transactions
     .map((t, i) => ({ ...t, _i: i }))
     .sort((a, b) => a.date.localeCompare(b.date) || a._i - b._i);
-  let running = state.startingBalance || 0;
+  let running = bankMatchCents(state.startingBalance || 0) ?? 0;
   const map = {};
   for (const t of sorted) {
-    running += t.type === 'income' ? t.amount : -t.amount;
-    map[t._i] = running;
+    const amount = bankMatchCents(t.amount);
+    if (amount !== null && amount >= 0 && ['income','expense'].includes(t.type)) running += t.type === 'income' ? amount : -amount;
+    map[t._i] = running/100;
   }
   _runBalCache = { ver: _calcVer, map };
   return map;
@@ -5698,20 +5771,19 @@ function renderAccountPicker() {
   const acctInfo = state.accounts.map(acct => {
     const d        = JSON.parse(localStorage.getItem(accountDataKey(acct.id)) || '{}');
     const txns     = d.transactions || [];
-    const startBal = parseFloat(d.startingBalance) || 0;
-    let inc = 0, exp = 0, mInc = 0, mExp = 0, last = '';
+    const isDebt = acct.type === 'credit' || acct.type === 'loan';
+    const asOf = today();
+    const summary = accountBalanceSummary(txns, d.startingBalance || 0, asOf, isDebt);
+    let mInc = 0, mExp = 0, last = '';
     for (const t of txns) {
-      if (t.type === 'income') inc += t.amount; else exp += t.amount;
-      if (t.date && t.date.startsWith(_thisMonth)) {
-        if (t.type === 'income') mInc += t.amount; else mExp += t.amount;
-      }
-      if (t.date && t.date > last) last = t.date;
+      if (!bankMatchDate(t.date) || t.date > asOf) continue;
+      const amount = bankMatchCents(t.amount);
+      if (amount === null || amount < 0 || !['income','expense'].includes(t.type)) continue;
+      if (t.date.startsWith(_thisMonth)) { if (t.type === 'income') mInc += amount; else mExp += amount; }
+      if (t.date > last) last = t.date;
     }
-    const isDebt   = acct.type === 'credit' || acct.type === 'loan';
-    const balance  = isDebt ? Math.max(0, startBal + exp - inc) : startBal + inc - exp;
-    // How this account's own balance moved this month. On a debt account spending
-    // pushes the balance UP, which is why the sign flips.
-    const move     = isDebt ? (mExp - mInc) : (mInc - mExp);
+    const balance = isDebt ? Math.max(0, summary.available) : summary.available;
+    const move = (isDebt ? mExp-mInc : mInc-mExp)/100;
     if (isDebt) { _debts += balance; _nwDelta -= move; }
     else        { _assets += balance; _nwDelta += move; }
     return { acct, isDebt, balance, move, last };
@@ -6479,11 +6551,8 @@ function getDawgSparklineData(range, maxDateStr = null) {
 function balanceAsOf(dateStr) {
   if (_balAsOfCache.ver !== _calcVer) _balAsOfCache = { ver: _calcVer, m: {} };
   if (dateStr in _balAsOfCache.m) return _balAsOfCache.m[dateStr];
-  // Sum all transactions on or before dateStr
-  let bal = state.startingBalance || 0;
-  for (const t of state.transactions) {
-    if (t.date <= dateStr) bal += t.type === 'income' ? t.amount : -t.amount;
-  }
+  const summary = accountBalanceSummary(state.transactions, state.startingBalance, dateStr);
+  const bal = summary.available;
   _balAsOfCache.m[dateStr] = bal;
   return bal;
 }
@@ -7026,11 +7095,7 @@ function renderDashboardDawg() {
   // Balance as of the end of the browsed month (not all-time live balance)
   let balance;
   if (_isDebt) {
-    let _incUpTo = 0, _expUpTo = 0;
-    for (const t of state.transactions) {
-      if (t.date <= balAsOfStr) { if (t.type==='income') _incUpTo+=t.amount; else _expUpTo+=t.amount; }
-    }
-    balance = Math.max(0, (state.startingBalance||0) + _expUpTo - _incUpTo);
+    balance = Math.max(0,accountBalanceSummary(state.transactions,state.startingBalance,balAsOfStr,true).available);
   } else {
     balance = balanceAsOf(balAsOfStr);
   }
@@ -7086,17 +7151,8 @@ function renderDashboardDawg() {
   _wkMon.setDate(_wkNow.getDate() - (_wkNow.getDay() === 0 ? 6 : _wkNow.getDay() - 1));
   const _monStr  = _wkMon.toISOString().split('T')[0];
   const _todayStr2 = today();
-  let _wkExp = 0, _wkRefund = 0, _dayExp = 0, _dayRefund = 0;
-  for (const t of state.transactions) {
-    if (t.date >= _monStr && t.date <= _todayStr2) {
-      // Bills + user-flagged items are excluded from discretionary spend (matches planner).
-      if (t.type === 'expense') { if (!isExcludedFromSpend(t)) { _wkExp += t.amount; if (t.date === _todayStr2) _dayExp += t.amount; } }
-      else if (isRefundIncome(t)) { _wkRefund += t.amount; if (t.date === _todayStr2) _dayRefund += t.amount; }
-    }
-  }
-  // Ordinary income does not erase spending. Refunds do because they reverse a purchase.
-  const weekSpent = Math.max(0, _wkExp - _wkRefund);
-  const daySpent  = Math.max(0, _dayExp - _dayRefund);
+  const weekSpent = discretionarySpend(state.transactions.filter(t=>t.date >= _monStr && t.date <= _todayStr2));
+  const daySpent = discretionarySpend(state.transactions.filter(t=>t.date === _todayStr2));
 
   // Plan settings
   const _dashLiveBal = balanceAsOf(today());
@@ -9995,17 +10051,13 @@ function _acctData(acctId) {
 // Asset-direction balance (startingBalance + income − expense).
 function _acctAssetBalance(acctId) {
   const d = _acctData(acctId);
-  let inc = 0, exp = 0;
-  (d.transactions || []).forEach(t => { if (t.type === 'income') inc += t.amount; else exp += t.amount; });
-  return (parseFloat(d.startingBalance) || 0) + inc - exp;
+  return accountBalanceSummary(d.transactions || [],d.startingBalance || 0,today()).available;
 }
 // Debt-direction "owed" (startingBalance + charges − payments), floored at 0.
 function _acctOwed(acctId) {
   const d = _acctData(acctId);
-  let inc = 0, exp = 0;
-  (d.transactions || []).forEach(t => { if (t.type === 'income') inc += t.amount; else exp += t.amount; });
-  const startingBal = parseFloat(d.startingBalance) || 0;
-  return { owed: Math.max(0, startingBal + exp - inc), startingBal };
+  const summary = accountBalanceSummary(d.transactions || [],d.startingBalance || 0,today(),true);
+  return {owed:Math.max(0,summary.available),startingBal:summary.opening};
 }
 
 function recordedCashflow(transactions, start, end) {
@@ -11859,11 +11911,7 @@ const RETIRE_LIMITS = {
 };
 function _retireBalance(acctId) {
   const d = JSON.parse(localStorage.getItem(accountDataKey(acctId)) || '{}');
-  const txns = d.transactions || [];
-  const startBal = parseFloat(d.startingBalance) || 0;
-  let inc = 0, exp = 0;
-  for (const t of txns) { if (t.type === 'income') inc += t.amount; else exp += t.amount; }
-  return startBal + inc - exp;
+  return accountBalanceSummary(d.transactions || [],d.startingBalance || 0,today()).available;
 }
 function _ytdContributions(acctId) {
   const year = String(new Date().getFullYear());
@@ -12115,7 +12163,7 @@ function renderAccounts() {
 
       <div class="form-card">
         <h2 class="section-title" style="margin-bottom:4px">Starting Balance</h2>
-        <p class="code-hint" style="margin-bottom:10px">Added to your running total but not counted as income.</p>
+        <p class="code-hint" style="margin-bottom:10px">The balance before your first recorded transaction. Today’s balance adds recorded cash movements through today to it. Use Match my bank to compare a current balance.</p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <input type="text" id="starting-bal-settings" class="form-input acct-fmt-cur" value="${_fmtCurrency(state.startingBalance)}" placeholder="$0.00" inputmode="decimal" style="flex:1;min-width:120px;border-color:var(--accent);border-width:2px;font-weight:600">
           <button id="starting-bal-settings-save" class="btn-sm">Save</button>

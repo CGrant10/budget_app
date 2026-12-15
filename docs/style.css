@@ -10012,3 +10012,15 @@ body.amounts-hidden .spending-meter .meter-chart { filter: blur(5px); }
 .spending-meter .meter-chart { position: relative; z-index: 1; }
 .wk-amount-meter-row { display: flex; align-items: center; gap: 12px; }
 .wk-stat-v > .meter-badge { display: inline-block; width: 24px; height: 28px; margin: 0 0 0 5px; vertical-align: middle; }
+
+/* Bank comparison explains recorded cash without editing it. */
+.overview-bank-details { display: block; margin-top: 5px; color: var(--muted); font-size: .7rem; line-height: 1.4; }
+.bank-match-explanation { font-size: .8rem; line-height: 1.5; color: var(--text); }
+.bank-match-explanation:empty { display: none; }
+.bank-match-explanation p { margin: 8px 0; }
+.bank-balance-breakdown { margin: 8px 0; font-size: .8rem; }
+.bank-balance-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 7px 0; }
+.bank-balance-breakdown dt { color: var(--muted); }
+.bank-balance-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+.bank-match-consent[hidden] { display: none; }
+.bank-match-explanation .bank-match-more { margin: 4px 0 10px; }

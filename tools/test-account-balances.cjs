@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../docs/app.js'), 'utf8');
-const functions = ['_loadAccountData', 'totals', 'balanceAsOf', 'calcRunningBalances'].map(name => {
+const functions = ['bankMatchCents','bankMatchDate','isPendingPurchase','accountBalanceSummary','_loadAccountData', 'totals', 'balanceAsOf', 'calcRunningBalances'].map(name => {
   const start = source.indexOf('function ' + name + '(');
   assert(start >= 0, name);
   return source.slice(start, source.indexOf('\n}', start) + 2);
