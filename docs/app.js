@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.80.1';
+const VERSION = '5.81.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -128,7 +128,7 @@ async function _loadChangelog() {
 }
 
 const CHANGELOG_FALLBACK = [
-  { version: VERSION, date: '2026-12-15', changes: [
+  { version: VERSION, date: '2026-12-21', changes: [
     "See the full release notes on the About screen.",
   ]},
 ];
@@ -3061,7 +3061,14 @@ function dashboardTransactionIcon(transaction) {
   if (transaction.category === 'Food') return 'fork-knife';
   if (transaction.category === 'Gas') return 'gas-pump';
   if (transaction.category === 'Car') return 'car';
+  if (transaction.category === 'Home') return 'house';
   return 'arrow-up-right';
+}
+
+// Shared category treatment keeps recent activity and Ledger visually aligned.
+function transactionSymbol(transaction) {
+  const tone = transaction.type === 'income' ? 'var(--success)' : catColor(transaction.category, 'var(--muted)');
+  return `<span class="overview-entry-icon" style="--category-tone:${_escHtml(tone)}" aria-hidden="true"><span class="overview-icon overview-icon-${dashboardTransactionIcon(transaction)}"></span></span>`;
 }
 
 function dashboardMonthContext(month, asOf = today()) {
@@ -3108,11 +3115,13 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
   const arrow = icon('arrow-right'), add = icon('plus');
   return `<div class="dawg-page overview-page${activeSkin() ? ' sk-page' : ''}">
     ${gettingStartedHtml()}${backupBannerHtml()}
-    <header class="overview-heading"><div class="overview-identity"><img class="overview-mark" src="${mascotSrc()}" alt=""><div><h1>${period.past ? 'Month in review' : 'Today, at a glance'}</h1></div></div><button type="button" class="overview-privacy dash-privacy-btn" id="dash-privacy-btn" aria-label="Toggle balance privacy" aria-pressed="${_amountsHidden()}">${_eyeIconSvg(_amountsHidden())}</button></header>
+    <header class="overview-heading"><div class="overview-identity"><img class="overview-mark" src="${mascotSrc()}" alt=""><div><h1>${period.past ? 'Month in review' : 'Overview'}</h1></div></div>
     <nav class="overview-month-nav" aria-label="Dashboard month"><button type="button" id="dash-month-prev" class="overview-month-arrow" aria-label="Previous month"${period.month <= '1900-01' ? ' disabled' : ''}>${arrow}</button><label><span class="sr-only">Dashboard month</span><input type="month" id="dash-month-select" value="${period.month}" min="1900-01" max="${period.current}" aria-label="Dashboard month"></label><button type="button" id="dash-month-next" class="overview-month-arrow" aria-label="Next month"${!period.past ? ' disabled' : ''}>${arrow}</button>${period.past ? '<button type="button" class="overview-month-current" id="dash-month-current" aria-label="Back to this month">This month</button>' : ''}</nav>
+      <button type="button" class="overview-privacy dash-privacy-btn" id="dash-privacy-btn" aria-label="Toggle balance privacy" aria-pressed="${_amountsHidden()}">${_eyeIconSvg(_amountsHidden())}</button></header>
+    <div class="overview-summary">
     <section class="overview-balance" aria-label="Account balance and seven-day history">
       ${period.past ? `<div class="overview-balance-main"><span class="overview-eyebrow">Recorded month-end balance</span><strong class="overview-balance-amount comparison-value${balance<0?' is-negative':''}">${fmt(balance)}</strong></div>` : `<button type="button" class="overview-balance-main overview-balance-match" id="overview-match-bank" aria-label="Match this account balance with your bank"><span class="overview-balance-label"><span class="overview-eyebrow">${balanceDetails.invalid ? 'Balance needs review' : balanceDetails.pending ? 'Available balance' : 'Account balance'}</span><span class="overview-balance-action">Match bank ${arrow}</span></span><strong class="overview-balance-amount comparison-value${balance < 0 ? ' is-negative' : ''}">${fmt(balance)}</strong>${balanceDetails.invalid ? '<span class="overview-bank-details">Some recorded values need review before matching.</span>' : balanceDetails.pending ? `<span class="overview-bank-details comparison-value">Current / posted ${fmt(balanceDetails.posted)} · Pending ${fmt(balanceDetails.pendingAmount)}</span>` : ''}</button>`}
-      <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}</span><span>${shortDate(history[3].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
+      <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}<span class="chart-start comparison-value"> · ${fmt(history[0].balance)}</span></span><span>${shortDate(history[3].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
     </section>
     ${period.past ? `<section class="overview-month-cash" aria-label="Recorded monthly cash flow"><div><span>Money in</span><strong class="comparison-value">${fmt(cashflow.income)}</strong></div><div><span>Money out</span><strong class="comparison-value">${fmt(cashflow.expense)}</strong></div><p class="comparison-value">Net change ${cashflow.net < 0 ? '−' : '+'}${fmt(Math.abs(cashflow.net))} · recorded cash movements</p></section>` : `    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2><div class="overview-quickbar" aria-label="Daily and weekly limits">
       ${stats.map(s => {
@@ -3125,10 +3134,11 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
       }).join('')}
       </div>${inputs.math.billMismatch ? `<button type="button" id="overview-reserve-review" class="overview-reserve-review"><span class="overview-reserve-dot" aria-hidden="true"></span><span>Bills reserve needs review</span>${arrow}</button>` : ''}${inputs.math.balance <= inputs.math.stopAt + inputs.math.bills ? '<p class="overview-reserve-note">Bills and buffer use your balance.</p>' : ''}
     </section>`}
+    </div>
     <div class="overview-columns">
       <section class="overview-activity" aria-labelledby="overview-activity-title"><div class="overview-section-heading"><h2 id="overview-activity-title">${period.past ? 'Month’s activity' : 'Recent activity'}</h2><div class="overview-activity-actions">${!period.past ? `<button type="button" class="overview-add" data-overview-go="add"><span class="overview-add-face">${add}<span>Add</span></span></button>` : ''}<button type="button" class="overview-link" data-overview-go="ledger"${period.past ? ` data-overview-month="${period.month}"` : ''}>Ledger ${arrow}</button></div></div>
         ${recent.length ? `<div class="overview-list">${recent.map(t => `<button type="button" class="overview-activity-row" data-overview-txn="${t.index}">
-          <span class="overview-entry-icon" aria-hidden="true">${icon(dashboardTransactionIcon(t))}</span><span class="overview-entry-main"><strong>${_escHtml(t.description || t.category || 'Entry')}</strong><small title="${_escHtml(t.category || 'Other')} · ${t.date === today() ? 'Today' : shortDate(t.date)}">${_escHtml(t.category || 'Other')} · ${t.date === today() ? 'Today' : shortDate(t.date)}</small></span><span class="overview-entry-amount comparison-value${t.type === 'income' ? ' is-income' : ''}">${t.type === 'income' ? '+' : '−'}${fmt(Number(t.amount) || 0)}</span></button>`).join('')}</div>` : period.past ? '<div class="overview-empty"><p>No recorded entries in this month.</p><span>Choose another month to review your history.</span></div>' : '<div class="overview-empty"><p>Your first entry starts here.</p><span>Tap Add to record a purchase or income.</span></div>'}
+          ${transactionSymbol(t)}<span class="overview-entry-main"><strong>${_escHtml(t.description || t.category || 'Entry')}</strong><small title="${_escHtml(t.category || 'Other')} · ${t.date === today() ? 'Today' : shortDate(t.date)}">${_escHtml(t.category || 'Other')} · ${t.date === today() ? 'Today' : shortDate(t.date)}</small></span><span class="overview-entry-amount comparison-value${t.type === 'income' ? ' is-income' : ''}">${t.type === 'income' ? '+' : '−'}${fmt(Number(t.amount) || 0)}</span></button>`).join('')}</div>` : period.past ? '<div class="overview-empty"><p>No recorded entries in this month.</p><span>Choose another month to review your history.</span></div>' : '<div class="overview-empty"><p>Your first entry starts here.</p><span>Tap Add to record a purchase or income.</span></div>'}
       </section>
       <section class="overview-bills" aria-labelledby="overview-bills-title"><div class="overview-section-heading"><div><h2 id="overview-bills-title">${period.past ? 'Month’s bills' : 'Upcoming bills'}</h2>${overdue ? `<p class="overview-overdue">${overdue} overdue</p>` : ''}</div><button type="button" class="overview-link" data-overview-go="bills" data-overview-month="${period.month}">View all ${arrow}</button></div>
         ${bills.length ? `<div class="overview-list">${bills.slice(0,2).map(b => `<button type="button" class="overview-bill-row" data-overview-bill="${b.index}" data-overview-month="${b.date.slice(0,7)}"><span class="overview-entry-icon${b.days < 0 ? ' is-overdue' : ''}" aria-hidden="true">${icon(/\b(internet|wifi|broadband)\b/i.test(b.name) ? 'wifi' : /\b(car|auto)\b/i.test(b.name) ? 'car' : 'calendar-blank')}</span><span class="overview-entry-main"><strong>${_escHtml(b.name)}</strong><small${b.days < 0 ? ' class="overview-overdue"' : ''}>${period.past ? (b.paid ? 'Paid' : 'Unpaid')+' · '+shortDate(b.date) : b.days < 0 ? 'Overdue · '+shortDate(b.date) : b.days === 0 ? 'Due today' : b.days === 1 ? 'Tomorrow · '+shortDate(b.date) : new Date(b.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})+' · '+shortDate(b.date)}</small></span><span class="overview-entry-amount comparison-value">${fmt(b.amount)}</span></button>`).join('')}</div>` : period.past ? '<div class="overview-empty"><p>No bills recorded for this month.</p></div>' : '<div class="overview-empty"><p>No unpaid bills due in the next 7 days.</p><span>Review your full schedule in Bills.</span></div>'}
@@ -3161,7 +3171,7 @@ function attachOverviewSparkline() {
     const color = palette.getPropertyValue(balanceAsOf(canvas.dataset.asOf || today()) < 0 ? '--danger' : '--accent').trim();
     const values = history.map(point => point.balance);
     const low = Math.min(...values), high = Math.max(...values);
-    const points = values.map((value,index) => ({x:4 + index / 6 * (width - 8), y:high === low ? height / 2 : 5 + (high - value) / (high - low) * (height - 14)}));
+    const points = values.map((value,index) => ({x:7 + index / 6 * (width - 14), y:high === low ? height / 2 : 7 + (high - value) / (high - low) * (height - 16)}));
     const trace = () => {
       context.beginPath(); context.moveTo(points[0].x,points[0].y);
       points.slice(1).forEach((point,index) => {
@@ -3169,12 +3179,31 @@ function attachOverviewSparkline() {
         context.bezierCurveTo(mid,previous.y,mid,point.y,point.x,point.y);
       });
     };
+    // Vertical guides align the seven observations with the dates below.
+    context.save();
+    context.strokeStyle = palette.color;
+    context.globalAlpha = .24;
+    context.setLineDash([2, 4]);
+    for (const {x} of points) {
+      context.beginPath(); context.moveTo(x, 2); context.lineTo(x, height); context.stroke();
+    }
+    context.restore();
     trace();
     context.lineTo(points[6].x,height); context.lineTo(points[0].x,height); context.closePath();
-    context.fillStyle = color; context.globalAlpha = .22; context.fill(); context.globalAlpha = 1;
+    const wash = context.createLinearGradient(0, 0, 0, height);
+    wash.addColorStop(0, color); wash.addColorStop(1, 'transparent');
+    context.fillStyle = wash; context.globalAlpha = .20; context.fill(); context.globalAlpha = 1;
     trace();
     context.strokeStyle = color; context.lineWidth = 2; context.lineJoin = 'round'; context.stroke();
-    context.beginPath(); context.arc(points[6].x,points[6].y,3,0,Math.PI*2); context.fillStyle = color; context.fill();
+    context.fillStyle = color;
+    for (const {x,y} of points) {
+      context.beginPath(); context.arc(x,y,2,0,Math.PI*2); context.fill();
+    }
+    const last = points[6];
+    context.globalAlpha = .18;
+    context.beginPath(); context.arc(last.x,last.y,7,0,Math.PI*2); context.fill();
+    context.globalAlpha = 1;
+    context.beginPath(); context.arc(last.x,last.y,3.5,0,Math.PI*2); context.fill();
   };
   draw();
   const observer = new ResizeObserver(draw); observer.observe(canvas);
@@ -4807,7 +4836,7 @@ function showTab(key) {
     b.classList.toggle('active', b.dataset.tab === key));
   document.querySelectorAll('.dawg-nav-btn[data-tab]').forEach(b =>
     b.classList.toggle('dawg-nav-active', b.dataset.tab === key));
-  _screenFlash(); // green flash + page title glitch on every tab change
+  if (!['dashboard','ledger','weekly'].includes(key)) _screenFlash();
   render();
 }
 
@@ -8632,14 +8661,21 @@ function renderLedger() {
   const totalRows = rows.length;
   const capped    = !_ledgerShowAll && totalRows > LEDGER_CAP;
   const visRows   = capped ? rows.slice(0, LEDGER_CAP) : rows;
+  const dateLabel = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric'});
   const rowsHtml = visRows.map(t => {
-    const sign      = t.type === 'income' ? '+' : '-';
+    const sign      = t.type === 'income' ? '+' : '−';
     const cls       = t.type === 'income' ? 'income' : 'expense';
     const prefix    = t.recurring ? '↻ ' : '';
     const exTag     = (t.excludeFromBudget && !isBillTxn(t)) ? ' <span class="ledger-extag">not in weekly</span>' : '';
-    const _catCol = catColor(t.category, '#9896a4');
+    const date = bankMatchDate(t.date) ? dateLabel.format(new Date(t.date + 'T12:00:00')) : t.date;
     const acct      = acctById.get(t.account || 'main');
     const acctBadge = acct && acct.id !== 'main' ? `<span class="acct-badge">${_escHtml(acct.name)}</span>` : '';
+    const identity = `<div class="ledger-main">
+      ${transactionSymbol(t)}
+      <div class="ledger-desc">${prefix}${_escHtml(t.description || t.category || 'Transaction')}</div>
+      <div class="ledger-meta"><time>${_escHtml(date)}</time><span class="ledger-category">${_escHtml(t.category)}</span></div>
+      <div class="ledger-tags">${_crossAcct ? `<span class="acct-badge">${_escHtml(t._acctName)}</span>` : acctBadge}${exTag}${isPendingPurchase(t) ? '<span class="purchase-pending">Pending</span>' : ''}</div>
+    </div>`;
     const allCats   = catSet.has(t.category) ? cats : [...cats, t.category];
     const catOptions = allCats.map(c =>
       `<option value="${_escHtml(c)}"${c === t.category ? ' selected' : ''}>${_escHtml(c)}</option>`).join('');
@@ -8648,10 +8684,7 @@ function renderLedger() {
       return `
       <div class="ledger-row ledger-row-ro">
         <div class="ledger-row-inner">
-          <div class="ledger-main">
-            <div class="ledger-desc"><span class="cat-dot" style="background:${_catCol}"></span>${prefix}${_escHtml(t.description)}</div>
-            <div class="ledger-meta">${t.date} · ${_escHtml(t.category)} <span class="acct-badge">${_escHtml(t._acctName)}</span>${exTag}${isPendingPurchase(t) ? ' <span class="purchase-pending">Pending</span>' : ''}</div>
-          </div>
+          ${identity}
           <div class="ledger-right">
             <div class="ledger-amt ${cls}">${sign}${fmt(t.amount)}</div>
           </div>
@@ -8661,13 +8694,10 @@ function renderLedger() {
     return `
       <div class="ledger-row${_ledgerSelectMode && _ledgerSelected.has(t._i) ? ' row-selected' : ''}" data-idx="${t._i}">
         <div class="ledger-row-inner">
-          <div class="ledger-main">
-            <div class="ledger-desc"><span class="cat-dot" style="background:${_catCol}"></span>${prefix}${_escHtml(t.description)}</div>
-            <div class="ledger-meta">${t.date} · ${_escHtml(t.category)}${acctBadge}${exTag}${isPendingPurchase(t) ? ' <span class="purchase-pending">Pending</span>' : ''}</div>
-          </div>
+          ${identity}
           <div class="ledger-right">
             <div class="ledger-amt ${cls}">${sign}${fmt(t.amount)}</div>
-            <div class="ledger-running-bal">bal: ${fmt(runBal[t._i])}</div>
+            <div class="ledger-running-bal">Bal. ${fmt(runBal[t._i])}</div>
             <details class="ledger-row-actions">
               <summary aria-label="Actions for ${_escHtml(t.description || 'transaction')}">⋯</summary>
               <div>
@@ -8699,21 +8729,26 @@ function renderLedger() {
   }).join('');
 
   return `
-    <div class="page">
-      <h1 class="page-title">Ledger</h1>
-      <p class="page-sub">${rows.length} ${ledgerView === 'bills' ? 'bill' : 'transaction'}${rows.length !== 1 ? 's' : ''}${_crossAcct ? ' · all accounts (read-only)' : ''}</p>
+    <div class="page ledger-page">
+      <header class="ledger-heading">
+        <h1 class="page-title">Ledger</h1>
+        <p class="page-sub">${rows.length} ${ledgerView === 'bills' ? 'bill' : 'transaction'}${rows.length !== 1 ? 's' : ''}${_crossAcct ? ' · all accounts (read-only)' : ''}</p>
+        <button type="button" id="ledger-bank-match" class="overview-link" aria-describedby="ledger-match-status">${state.reconciliationDraft ? state.reconciliationDraft.mode === 'quick' ? 'Resume balance update' : 'Resume bank review' : 'Match my bank'} ${ICONS.chevronRight || '→'}</button>
+      </header>
+      <p id="ledger-match-status" class="${state.reconciliation || state.reconciliationDraft ? 'ledger-match-status comparison-value' : 'sr-only'}">${_escHtml(bankMatchStatus())}</p>
       ${ledgerUndoHtml()}
-      <div class="ledger-bank-match"><button type="button" id="ledger-bank-match" class="overview-link">${state.reconciliationDraft ? state.reconciliationDraft.mode === 'quick' ? 'Resume balance update' : 'Resume bank review' : 'Match my bank'} ${ICONS.chevronRight || '→'}</button><p>${_escHtml(bankMatchStatus())}</p></div>
+      <div class="ledger-toolbar">
       <div class="ledger-view-tabs">
         <button class="lv-tab${ledgerView === 'transactions' ? ' active' : ''}" data-view="transactions" aria-pressed="${ledgerView === 'transactions'}">Transactions${_allTxnRows.length ? ` <span class="lv-count">${_allTxnRows.length}</span>` : ''}</button>
         <button class="lv-tab${ledgerView === 'bills' ? ' active' : ''}" data-view="bills" aria-pressed="${ledgerView === 'bills'}">Bill payments${_allBillRows.length ? ` <span class="lv-count">${_allBillRows.length}</span>` : ''}</button>
       </div>
       <div class="ledger-filter-bar">
-        <div class="lf-row1">
+        <div class="lf-row1 ledger-search-box">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
           <input type="search" id="ledger-search" class="form-input lf-search" placeholder="Search…" value="${_escHtml(ledgerFilter)}" aria-label="Search transactions">
         </div>
         <details id="ledger-filter-options" class="ledger-options"${ledgerFiltersOpen ? ' open' : ''}>
-          <summary>Filters <span>${[ledgerStatusFilter !== 'all', ledgerTypeFilter !== 'all', !!ledgerCatFilter, !!ledgerDateFrom, !!ledgerDateTo, ledgerAllAccounts].filter(Boolean).length || ''}</span></summary>
+          <summary><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Filters <span>${[ledgerStatusFilter !== 'all', ledgerTypeFilter !== 'all', !!ledgerCatFilter, !!ledgerDateFrom, !!ledgerDateTo, ledgerAllAccounts].filter(Boolean).length || ''}</span></summary>
           <div class="ledger-options-body">
           <div class="lf-row1">
           <select id="ledger-sort" aria-label="Sort transactions" class="form-input lf-sort">
@@ -8738,14 +8773,13 @@ function renderLedger() {
         </div>
         <div class="lf-row3"><label class="ledger-status-filter">Status<select id="ledger-status-filter" class="form-input" aria-label="Filter purchase status"><option value="all"${ledgerStatusFilter === 'all' ? ' selected' : ''}>All statuses</option><option value="posted"${ledgerStatusFilter === 'posted' ? ' selected' : ''}>Posted</option><option value="pending"${ledgerStatusFilter === 'pending' ? ' selected' : ''}>Pending purchases</option></select></label></div>
         <div class="lf-row3">
-          <input type="date" id="ledger-date-from" class="form-input lf-date" value="${ledgerDateFrom}" aria-label="From date">
-          <span class="lf-dash">—</span>
-          <input type="date" id="ledger-date-to" class="form-input lf-date" value="${ledgerDateTo}" aria-label="To date">
+          <label class="ledger-date">From<input type="date" id="ledger-date-from" class="form-input lf-date" value="${ledgerDateFrom}" aria-label="From date"></label>
+          <label class="ledger-date">To<input type="date" id="ledger-date-to" class="form-input lf-date" value="${ledgerDateTo}" aria-label="To date"></label>
         </div>
           </div>
         </details>
         <details id="ledger-tools-options" class="ledger-options"${ledgerToolsOpen || _ledgerSelectMode ? ' open' : ''}>
-          <summary>Tools</summary>
+          <summary>Tools <i class="overview-icon overview-icon-caret-right" aria-hidden="true"></i></summary>
           <div class="ledger-options-body lf-row4">
           <button id="ledger-export-csv" class="btn-xs"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button>
           <button id="ledger-find-dupes" class="btn-xs" title="Scan for duplicate transactions"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Duplicates</button>
@@ -8754,6 +8788,7 @@ function renderLedger() {
         </div>
         </details>
         <button id="ledger-clear-filters" class="lf-clear-btn"${(ledgerFilter || ledgerStatusFilter !== 'all' || ledgerTypeFilter !== 'all' || ledgerCatFilter || ledgerDateFrom || ledgerDateTo) ? '' : ' hidden'}>✕ Clear filters</button>
+      </div>
       </div>
       <div class="ledger-list${density === 'compact' ? ' compact' : ''}${_ledgerSelectMode ? ' select-mode' : ''}">
         ${rowsHtml || (state.transactions.length === 0
@@ -8976,10 +9011,10 @@ function renderWeekly() {
   const tracked = wp.bills_source === 'tracked';
   const target = Number(wp.smart_target_weekly) || 0;
   return `
-    <div class="page">
-      <h1 class="page-title">Weekly Planner</h1>
-      <p class="page-sub">${_escHtml(_currentAcct()?.name || 'Account')} · your target and available spending</p>
-      <h2 class="wk-sec">This week</h2>
+    <div class="page weekly-page">
+      <h1 class="page-title">Weekly planner</h1>
+      <div class="weekly-layout">
+      <div class="weekly-plan-column">
       <div id="wk-live"></div>
       <details class="wk-plan-details" id="wk-plan-details">
         <summary>Budget setup <span>Target, bills &amp; suggestions</span></summary>
@@ -9017,16 +9052,17 @@ function renderWeekly() {
         </div>
       </div>
       </details>
-      <h2 class="wk-sec">History</h2>
+      </div>
       <div id="wk-hist-card" class="form-card" style="display:none">
         <div class="wk-hist-head">
-          <h2 class="section-title" style="margin:0">Spending History</h2>
+          <h2 class="section-title" style="margin:0">Spending history</h2>
           <div class="wk-seg" id="wk-hist-seg" role="tablist">
-            <button class="wk-seg-btn" data-view="day" role="tab">Per Day</button>
-            <button class="wk-seg-btn" data-view="week" role="tab">Per Week</button>
+            <button class="wk-seg-btn" data-view="day" role="tab">Daily</button>
+            <button class="wk-seg-btn" data-view="week" role="tab">Weekly</button>
           </div>
         </div>
         <div id="wk-dh-body"></div>
+      </div>
       </div>
     </div>`;
 }
@@ -9507,7 +9543,7 @@ function calcWeekly() {
       const _rowDenominator = _effectivePerWeek > 0 ? _effectivePerWeek : (wkNet > 0 ? wkNet : perWeek);
       const wkPct   = _rowDenominator > 0 ? Math.min(wkNet/_rowDenominator*100,100) : 0;
       const wkColor = isCurrent && _wkFailed ? 'var(--danger)' : wkPct>=80?'var(--warn)':wkNet>0?'var(--success)':'var(--muted)';
-      const badge   = isCurrent ? '<span class="wkb-current-badge">THIS WEEK</span>' : '';
+      const badge   = isCurrent ? '<span class="wkb-current-badge">This week</span>' : '';
       rowHtml = `<div class="wkb-row${isCurrent?' wkb-current':''}"><div class="wkb-header" role="button" tabindex="0" aria-expanded="false">${badge}<span class="week-dates">${lbl}</span><div class="breakdown-bar-bg small"><div class="breakdown-bar-fill" style="width:${wkPct.toFixed(1)}%;background:${wkColor}"></div></div><span class="wkb-amounts" style="color:${wkColor}">${fmt(wkNet)} / ${fmt(_rowDenominator)}</span><span class="pw-week-toggle">▼</span></div><div class="pw-week-txns">${txnHtml}</div></div>`;
     }
     _weekItems.push({ monthLabel, monthName, year, isCurrentMonth, exp: wkExp, rowHtml });
@@ -9528,13 +9564,13 @@ function calcWeekly() {
       if (lastYear !== null)  allRowsHtml.push(`</div>`);   // close year body
       lastMonth = null; lastYear = it.year;
       const yOpen = it.year === _curYearNum;
-      allRowsHtml.push(`<div class="wkb-year-header wkb-year-toggle" data-open="${yOpen}" role="button" tabindex="0" aria-expanded="${yOpen}">${it.year}<span class="wkb-year-total">${fmt(_yearTotals[it.year])} spent</span><span class="wkb-month-chevron">${yOpen ? '▲' : '▶'}</span></div>`);
+      allRowsHtml.push(`<div class="wkb-year-header wkb-year-toggle" data-open="${yOpen}" role="button" tabindex="0" aria-expanded="${yOpen}">${it.year}<span class="wkb-year-total comparison-value">${fmt(_yearTotals[it.year])} spent</span><span class="wkb-month-chevron">${yOpen ? '▲' : '▶'}</span></div>`);
       allRowsHtml.push(`<div class="wkb-year-body"${yOpen ? '' : ' style="display:none"'}>`);
     }
     if (it.monthLabel !== lastMonth) {
       if (lastMonth !== null) allRowsHtml.push(`</div>`);   // close previous month body
       lastMonth = it.monthLabel;
-      const _mhBudget = it.isCurrentMonth ? ` <span style="font-weight:600;color:var(--accent);font-size:.82em">· ${fmt(available)} to spend</span>` : '';
+      const _mhBudget = it.isCurrentMonth ? ` <span class="comparison-value" style="font-weight:600;color:var(--accent);font-size:.82em">· ${fmt(available)} to spend</span>` : '';
       const _mLabel = _yearMode ? it.monthName : it.monthLabel;
       allRowsHtml.push(`<div class="wkb-month-header wkb-month-toggle" data-open="${it.isCurrentMonth}" role="button" tabindex="0" aria-expanded="${it.isCurrentMonth}">${_mLabel}${_mhBudget}<span class="wkb-month-chevron">${it.isCurrentMonth ? '▲' : '▶'}</span></div>`);
       allRowsHtml.push(`<div class="wkb-month-body"${it.isCurrentMonth ? '' : ' style="display:none"'}>`);
@@ -9567,22 +9603,22 @@ function calcWeekly() {
     <div class="week-tracker wk-hero">
       <div class="wt-header">
         <span class="wt-label">${_wkFailed ? 'Over your limit' : 'Left to spend this week'}</span>
-        <span class="wt-dates">(Mon ${monLabel} – today)</span>
+        <span class="wt-dates">Mon ${monLabel} – today</span>
       </div>
       <div class="wt-amounts${_weeklyMeterBadge ? ' wk-amount-meter-row' : ''}">
-        ${_weeklyMeterBadge ? _weeklyMeter : ''}<span class="wt-spent wk-hero-val" style="color:${barColor}">${_wkFailed ? '+' + fmt(weekNet - _effectivePerWeek) : fmt(_left)}</span>
+        ${_weeklyMeterBadge ? _weeklyMeter : ''}<span class="wt-spent wk-hero-val comparison-value" style="color:${barColor}">${_wkFailed ? '+' + fmt(weekNet - _effectivePerWeek) : fmt(_left)}</span>
       </div>
-      <div class="wk-hero-sub">${fmt(weekNet)} spent of ${fmt(weekBudget)}${_wkFailed ? ' · over limit' : ''}</div>
+      <div class="wk-hero-sub comparison-value">${fmt(weekNet)} spent of ${fmt(weekBudget)}${_wkFailed ? ' · over limit' : ''}</div>
+      ${_weeklyMeterBadge ? '' : `<div class="wk-spending-meter">${_weeklyMeter}</div>`}
       <div class="plan-facts">
         <div><span>Your weekly target</span><strong>${summary.target > 0 ? fmt(summary.target) : 'Not set'}</strong></div>
         <div><span>Available weekly limit</span><strong>${fmt(summary.ceiling)}</strong></div>
       </div>
       <p class="code-hint">${summary.target > summary.ceiling ? 'Your target is above the available limit. Remaining spending uses the available limit.' : summary.target > 0 ? 'Remaining spending follows your target while protecting your bills and minimum balance.' : 'No target set. Remaining spending uses your available limit.'}</p>
-      ${_weeklyMeterBadge ? '' : `<div class="wk-spending-meter">${_weeklyMeter}</div>`}
       <div class="wk-statrow">${_stats}</div>
       <div class="wt-txns-section">
-        <button class="wt-txns-toggle">▼  show transactions</button>
-        <div class="pw-week-txns wt-txns-body">${thisWeekTxnHtml}</div>
+        <button type="button" class="wt-txns-toggle" aria-expanded="false" aria-controls="wk-current-entries">This week’s transactions<span class="overview-icon overview-icon-caret-right" aria-hidden="true"></span></button>
+        <div class="pw-week-txns wt-txns-body" id="wk-current-entries">${thisWeekTxnHtml}</div>
       </div>
     </div>`;
   SpendingMeters.mount(liveEl);
@@ -9590,7 +9626,7 @@ function calcWeekly() {
     const body = this.nextElementSibling;
     const open = body.style.display !== 'block';
     body.style.display = open ? 'block' : 'none';
-    this.textContent = open ? '▲  hide transactions' : '▼  show transactions';
+    this.setAttribute('aria-expanded', String(open));
   });
 
   // ── Spending history — switchable Per Day / Per Week views on one card ─────
@@ -9601,7 +9637,7 @@ function calcWeekly() {
     const _todaySpent = discretionarySpend(state.transactions.filter(t => t.date === _todayStr));
     const _statColor = (spent, lim) => spent > lim && lim > 0 ? 'var(--danger)' : (lim > 0 && spent >= lim * 0.8 ? 'var(--warn)' : 'var(--accent)');
     const _statHtml = (spent, lim, cap) => lim > 0
-      ? `<div class="wk-hist-stat"><span class="wk-hist-stat-val" style="color:${_statColor(spent, lim)}">${fmt(spent)} <span class="wk-hist-stat-of">/ ${fmt(lim)}</span></span><span class="wk-hist-stat-cap">${cap}</span></div>`
+      ? `<div class="wk-hist-stat"><span class="wk-hist-stat-val comparison-value" style="color:${_statColor(spent, lim)}">${fmt(spent)} <span class="wk-hist-stat-of">/ ${fmt(lim)}</span></span><span class="wk-hist-stat-cap">${cap}</span></div>`
       : '';
 
     const _dailyRows = buildDailyHistoryHTML(perDay, stopAt, bills);
@@ -9629,13 +9665,17 @@ function calcWeekly() {
         seg.querySelectorAll('.wk-seg-btn').forEach(b => {
           const _has = b.dataset.view === 'week' ? !!_weeklyHtml : !!_dailyHtml;
           b.classList.toggle('active', b.dataset.view === _view);
+          b.setAttribute('aria-selected', String(b.dataset.view === _view));
           b.disabled = !_has;
           b.onclick = () => {
             if (b.disabled) return;
             _plannerHistView = b.dataset.view;
             if (_dayDiv)  _dayDiv.style.display  = b.dataset.view === 'day'  ? '' : 'none';
             if (_weekDiv) _weekDiv.style.display = b.dataset.view === 'week' ? '' : 'none';
-            seg.querySelectorAll('.wk-seg-btn').forEach(x => x.classList.toggle('active', x === b));
+            seg.querySelectorAll('.wk-seg-btn').forEach(x => {
+              x.classList.toggle('active', x === b);
+              x.setAttribute('aria-selected', String(x === b));
+            });
           };
         });
       }
