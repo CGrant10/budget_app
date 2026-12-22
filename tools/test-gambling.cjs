@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../docs/app.js'), 'utf8');
-const names = ['activeAccounts', '_showFastAdd', 'isGamblingTransaction', 'calculateGamblingTotals', '_gamblingTrackerBody', 'isRefundIncome'];
+const everyday = fs.readFileSync(path.join(__dirname, '../docs/everyday.js'), 'utf8');
+const names = ['activeAccounts', '_showFastAdd', 'isGamblingTransaction', 'calculateGamblingTotals', '_gamblingTrackerBody', 'isRefundIncome', 'bankMatchCents', '_acctData'];
 const functions = names.map(name => {
   const start = source.indexOf('function ' + name + '(');
   assert(start >= 0, name);
@@ -34,7 +35,7 @@ async function saveEntry(type, category, description = '') {
   const txns = [];
   const context = vm.createContext({
     document: { getElementById: () => null, createElement: () => overlay, body: { appendChild() {} } },
-    state: { accounts: [{ id: 'main', name: 'Checking' }] }, currentAccountId: 'main',
+    state: { accounts: [{ id: 'main', name: 'Checking' }], transactions: txns }, currentAccountId: 'main',
     getCategoriesByUsage: () => categories.map(c => c.dataset.cat),
     getCommonTemplates: () => [], today: () => '2026-10-02', _escHtml: s => s,
     window:{innerHeight:844,addEventListener(){},removeEventListener(){}},
@@ -44,6 +45,7 @@ async function saveEntry(type, category, description = '') {
     isExcludedFromSpend: () => false, haptic() {}, showPayday() {}, showRobbery() {},
     checkRoast() {}, checkSpendingAlert() {}, render() {}, fmt: n => '$' + n.toFixed(2),
   });
+  vm.runInContext(everyday, context);
   vm.runInContext(functions, context);
   context._showFastAdd();
   types.find(t => t.dataset.type === type).handlers.click();

@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.81.0';
+const VERSION = '5.82.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -128,7 +128,7 @@ async function _loadChangelog() {
 }
 
 const CHANGELOG_FALLBACK = [
-  { version: VERSION, date: '2026-12-21', changes: [
+  { version: VERSION, date: '2026-12-22', changes: [
     "See the full release notes on the About screen.",
   ]},
 ];
@@ -999,8 +999,9 @@ function manageModalFocus(overlay, initial, dismiss) {
   };
 }
 
-function showConfirmModal({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = false, onConfirm, onCancel } = {}) {
+function showConfirmModal({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = false, onConfirm, onCancel, extraAction } = {}) {
   const ov = document.createElement('div');
+  ov.className='everyday-confirm';
   ov.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box';
   ov.innerHTML = `<div style="background:var(--card);border:1.5px solid var(--border);border-radius:18px;padding:24px 20px;max-width:320px;width:100%;max-height:calc(100dvh - 40px);overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.6)">
     ${title ? `<h2 id="confirm-modal-title" style="font-size:1rem;font-weight:800;color:var(--text);margin:0 0 8px">${title}</h2>` : ''}
@@ -1012,6 +1013,12 @@ function showConfirmModal({ title, message, confirmText = 'Confirm', cancelText 
   </div>`;
   document.body.appendChild(ov);
   const close = (cb) => { ov.remove(); releaseFocus(); cb?.(); };
+  if (extraAction) {
+    const action=document.createElement('button');
+    action.type='button'; action.className='btn-secondary tool-extra'; action.textContent=extraAction.label;
+    action.onclick=()=>close(extraAction.run);
+    ov.firstElementChild.insertBefore(action, ov.firstElementChild.lastElementChild);
+  }
   if (title) ov.firstElementChild.setAttribute('aria-labelledby', 'confirm-modal-title');
   const releaseFocus = manageModalFocus(ov, ov.querySelector('#_mc-cancel'), () => close(onCancel));
   ov.querySelector('#_mc-confirm').addEventListener('click', () => close(onConfirm));
@@ -3036,9 +3043,9 @@ function dashboardUpcomingBills(bills, asOf = today(), days = 7) {
 
 // Seven calendar days of recorded cash balances, including today. UTC date
 // arithmetic keeps the window stable through month/year and DST changes.
-function dashboardBalanceHistory(transactions, startingBalance, asOf = today()) {
+function dashboardBalanceHistory(transactions, startingBalance, asOf = today(), days = 7) {
   const end = Date.parse(asOf + 'T12:00:00Z');
-  const dates = Array.from({length:7}, (_, i) => new Date(end - (6 - i) * 86400000).toISOString().slice(0,10));
+  const dates = Array.from({length:days}, (_, i) => new Date(end - (days - 1 - i) * 86400000).toISOString().slice(0,10));
   let balance = Number.isFinite(Number(startingBalance)) ? Number(startingBalance) : 0;
   const changes = new Map(dates.map(date => [date, 0]));
   for (const transaction of transactions || []) {
@@ -3101,16 +3108,20 @@ function dashboardMonthBills(bills, month) {
 
 function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
   const period=dashboardMonthContext(dashMonth);
+  const options=homeOptions();
   const stats = dashboardLimitStats(inputs);
+  if(options.period==='week') stats.reverse();
+  const payday=options.period==='payday' && !period.past ? calculatePaydayForecast({account:_currentAcct(),transactions:state.transactions,
+    bills:state.bills,plan:state.weekly_plan||{},startingBalance:state.startingBalance}) : null;
   const balanceDetails = accountBalanceSummary(state.transactions,state.startingBalance,period.asOf);
   const cashflow=period.past ? dashboardMonthCashflow(state.transactions,period.month) : null;
   const bills = period.past ? dashboardMonthBills(state.bills,period.month) : dashboardUpcomingBills(state.bills);
   const overdue = bills.filter(b => b.days < 0).length;
   const recent = (state.transactions || []).map((t,index) => ({...t,index}))
     .filter(t => t.date && t.date <= period.asOf && (!period.past || t.date.startsWith(period.month)) && ['income','expense'].includes(t.type))
-    .sort((a,b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0) || b.index - a.index).slice(0,4);
+    .sort((a,b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0) || b.index - a.index).slice(0,options.count);
   const shortDate = value => new Date(value + 'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
-  const history = dashboardBalanceHistory(state.transactions, state.startingBalance,period.asOf);
+  const history = dashboardBalanceHistory(state.transactions, state.startingBalance,period.asOf,options.days);
   const icon = name => `<span class="overview-icon overview-icon-${name}" aria-hidden="true"></span>`;
   const arrow = icon('arrow-right'), add = icon('plus');
   return `<div class="dawg-page overview-page${activeSkin() ? ' sk-page' : ''}">
@@ -3119,11 +3130,13 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
     <nav class="overview-month-nav" aria-label="Dashboard month"><button type="button" id="dash-month-prev" class="overview-month-arrow" aria-label="Previous month"${period.month <= '1900-01' ? ' disabled' : ''}>${arrow}</button><label><span class="sr-only">Dashboard month</span><input type="month" id="dash-month-select" value="${period.month}" min="1900-01" max="${period.current}" aria-label="Dashboard month"></label><button type="button" id="dash-month-next" class="overview-month-arrow" aria-label="Next month"${!period.past ? ' disabled' : ''}>${arrow}</button>${period.past ? '<button type="button" class="overview-month-current" id="dash-month-current" aria-label="Back to this month">This month</button>' : ''}</nav>
       <button type="button" class="overview-privacy dash-privacy-btn" id="dash-privacy-btn" aria-label="Toggle balance privacy" aria-pressed="${_amountsHidden()}">${_eyeIconSvg(_amountsHidden())}</button></header>
     <div class="overview-summary">
-    <section class="overview-balance" aria-label="Account balance and seven-day history">
+    <section class="overview-balance" aria-label="Account balance and ${options.days}-day history">
       ${period.past ? `<div class="overview-balance-main"><span class="overview-eyebrow">Recorded month-end balance</span><strong class="overview-balance-amount comparison-value${balance<0?' is-negative':''}">${fmt(balance)}</strong></div>` : `<button type="button" class="overview-balance-main overview-balance-match" id="overview-match-bank" aria-label="Match this account balance with your bank"><span class="overview-balance-label"><span class="overview-eyebrow">${balanceDetails.invalid ? 'Balance needs review' : balanceDetails.pending ? 'Available balance' : 'Account balance'}</span><span class="overview-balance-action">Match bank ${arrow}</span></span><strong class="overview-balance-amount comparison-value${balance < 0 ? ' is-negative' : ''}">${fmt(balance)}</strong>${balanceDetails.invalid ? '<span class="overview-bank-details">Some recorded values need review before matching.</span>' : balanceDetails.pending ? `<span class="overview-bank-details comparison-value">Current / posted ${fmt(balanceDetails.posted)} · Pending ${fmt(balanceDetails.pendingAmount)}</span>` : ''}</button>`}
-      <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last 7 days"><span class="overview-spark-label">7 days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}<span class="chart-start comparison-value"> · ${fmt(history[0].balance)}</span></span><span>${shortDate(history[3].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
+      <button type="button" class="overview-spark" id="overview-history-preview" aria-label="View balance history for the last ${options.days} days"><span class="overview-spark-label">${options.days} days</span><span class="overview-spark-plot"><canvas id="overview-sparkline" data-days="${options.days}" data-as-of="${period.asOf}" aria-hidden="true"></canvas></span><span class="overview-spark-dates"><span>${shortDate(history[0].date)}<span class="chart-start comparison-value"> · ${fmt(history[0].balance)}</span></span><span>${shortDate(history[Math.floor(history.length/2)].date)}</span><span>${period.past ? shortDate(period.asOf) : 'Today'}</span></span></button>
     </section>
-    ${period.past ? `<section class="overview-month-cash" aria-label="Recorded monthly cash flow"><div><span>Money in</span><strong class="comparison-value">${fmt(cashflow.income)}</strong></div><div><span>Money out</span><strong class="comparison-value">${fmt(cashflow.expense)}</strong></div><p class="comparison-value">Net change ${cashflow.net < 0 ? '−' : '+'}${fmt(Math.abs(cashflow.net))} · recorded cash movements</p></section>` : `    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2><div class="overview-quickbar" aria-label="Daily and weekly limits">
+    ${period.past ? `<section class="overview-month-cash" aria-label="Recorded monthly cash flow"><div><span>Money in</span><strong class="comparison-value">${fmt(cashflow.income)}</strong></div><div><span>Money out</span><strong class="comparison-value">${fmt(cashflow.expense)}</strong></div><p class="comparison-value">Net change ${cashflow.net < 0 ? '−' : '+'}${fmt(Math.abs(cashflow.net))} · recorded cash movements</p></section>` : `    <section class="overview-spending" aria-labelledby="overview-spending-title"><h2 id="overview-spending-title" class="sr-only">Spending room</h2>
+      ${payday?.status==='ready'?`<button class="overview-link home-payday" type="button" id="home-payday">Until payday <strong class="comparison-value">${fmt(payday.allowance)}</strong></button>`:''}
+      <div class="overview-quickbar" aria-label="Daily and weekly limits">
       ${stats.map(s => {
         const settings = loadSettings();
         const badge = SpendingMeters.resolve(s.key, settings).badge;
@@ -3144,6 +3157,11 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
         ${bills.length ? `<div class="overview-list">${bills.slice(0,2).map(b => `<button type="button" class="overview-bill-row" data-overview-bill="${b.index}" data-overview-month="${b.date.slice(0,7)}"><span class="overview-entry-icon${b.days < 0 ? ' is-overdue' : ''}" aria-hidden="true">${icon(/\b(internet|wifi|broadband)\b/i.test(b.name) ? 'wifi' : /\b(car|auto)\b/i.test(b.name) ? 'car' : 'calendar-blank')}</span><span class="overview-entry-main"><strong>${_escHtml(b.name)}</strong><small${b.days < 0 ? ' class="overview-overdue"' : ''}>${period.past ? (b.paid ? 'Paid' : 'Unpaid')+' · '+shortDate(b.date) : b.days < 0 ? 'Overdue · '+shortDate(b.date) : b.days === 0 ? 'Due today' : b.days === 1 ? 'Tomorrow · '+shortDate(b.date) : new Date(b.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})+' · '+shortDate(b.date)}</small></span><span class="overview-entry-amount comparison-value">${fmt(b.amount)}</span></button>`).join('')}</div>` : period.past ? '<div class="overview-empty"><p>No bills recorded for this month.</p></div>' : '<div class="overview-empty"><p>No unpaid bills due in the next 7 days.</p><span>Review your full schedule in Bills.</span></div>'}
       </section>
     </div>
+    <nav class="tool-nav" aria-label="Home tools">
+      <button type="button" class="overview-link" id="home-calendar"><span class="overview-icon overview-icon-calendar-blank" aria-hidden="true"></span>Calendar</button>
+      <button type="button" class="overview-link" id="home-recap">Monthly recap</button>
+      <button type="button" class="overview-link" id="home-layout">Customize</button>
+    </nav>
     <details class="overview-more"><summary>More insights</summary><div class="overview-more-body">
       ${renderMonthComparison(!!activeSkin(), dashMonth, true)}${!period.past ? renderPaydayForecast(!!activeSkin()) : ''}
       <details class="home-chart overview-history" id="home-chart"><summary>Balance history</summary><div class="dawg-sparkline-wrap"><canvas id="dawg-sparkline"></canvas></div><div class="dawg-time-btns"><span class="dawg-tbtn-pill"></span>${[['1w','1W'],['1m','1M'],['3m','3M'],['6m','6M'],['1y','1Y'],['all','ALL']].map(([range,label]) => `<button type="button" class="dawg-tbtn${range === 'all' ? ' dawg-tbtn-active' : ''}" data-range="${range}">${label}</button>`).join('')}</div></details>
@@ -3158,7 +3176,7 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
 function attachOverviewSparkline() {
   const canvas = document.getElementById('overview-sparkline');
   if (!canvas) return;
-  const history = dashboardBalanceHistory(state.transactions, state.startingBalance,canvas.dataset.asOf || today());
+  const history = dashboardBalanceHistory(state.transactions, state.startingBalance,canvas.dataset.asOf || today(),Number(canvas.dataset.days)||7);
   const draw = () => {
     if (!canvas.isConnected) return;
     const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -3171,7 +3189,7 @@ function attachOverviewSparkline() {
     const color = palette.getPropertyValue(balanceAsOf(canvas.dataset.asOf || today()) < 0 ? '--danger' : '--accent').trim();
     const values = history.map(point => point.balance);
     const low = Math.min(...values), high = Math.max(...values);
-    const points = values.map((value,index) => ({x:7 + index / 6 * (width - 14), y:high === low ? height / 2 : 7 + (high - value) / (high - low) * (height - 16)}));
+    const points = values.map((value,index) => ({x:7 + index / (history.length-1) * (width - 14), y:high === low ? height / 2 : 7 + (high - value) / (high - low) * (height - 16)}));
     const trace = () => {
       context.beginPath(); context.moveTo(points[0].x,points[0].y);
       points.slice(1).forEach((point,index) => {
@@ -3179,27 +3197,27 @@ function attachOverviewSparkline() {
         context.bezierCurveTo(mid,previous.y,mid,point.y,point.x,point.y);
       });
     };
-    // Vertical guides align the seven observations with the dates below.
+    const markers=points.length<=7 ? points : points.filter((_,i)=>i%Math.ceil(points.length/6)===0 || i===points.length-1);
     context.save();
     context.strokeStyle = palette.color;
     context.globalAlpha = .24;
     context.setLineDash([2, 4]);
-    for (const {x} of points) {
+    for (const {x} of markers) {
       context.beginPath(); context.moveTo(x, 2); context.lineTo(x, height); context.stroke();
     }
     context.restore();
     trace();
-    context.lineTo(points[6].x,height); context.lineTo(points[0].x,height); context.closePath();
+    context.lineTo(points.at(-1).x,height); context.lineTo(points[0].x,height); context.closePath();
     const wash = context.createLinearGradient(0, 0, 0, height);
     wash.addColorStop(0, color); wash.addColorStop(1, 'transparent');
     context.fillStyle = wash; context.globalAlpha = .20; context.fill(); context.globalAlpha = 1;
     trace();
     context.strokeStyle = color; context.lineWidth = 2; context.lineJoin = 'round'; context.stroke();
     context.fillStyle = color;
-    for (const {x,y} of points) {
+    for (const {x,y} of markers) {
       context.beginPath(); context.arc(x,y,2,0,Math.PI*2); context.fill();
     }
-    const last = points[6];
+    const last = points.at(-1);
     context.globalAlpha = .18;
     context.beginPath(); context.arc(last.x,last.y,7,0,Math.PI*2); context.fill();
     context.globalAlpha = 1;
@@ -4456,6 +4474,13 @@ function showReconcileModal() {
       <div id="reconcile-quick-summary" class="bank-match-summary" aria-live="polite"></div>
       <p id="reconcile-quick-pending" class="bank-match-help"></p>
       <div id="reconcile-quick-explanation" class="bank-match-explanation" aria-live="polite"></div>
+      <details class="bank-match-resolution statement-check"><summary>Compare a bank CSV</summary>
+        <p>Choose posted entries from this account. Use ISO or US dates and signed amounts (negative for spending), or Debit and Credit columns. This comparison stays on your device and adds nothing.</p>
+        <input type="file" id="statement-file" accept=".csv,text/csv" aria-label="Bank CSV">
+        <label><input type="checkbox" id="statement-reverse"> Positive amounts are purchases (untyped amounts only)</label>
+        <div class="bank-match-fields"><label>From<input type="date" class="form-input" id="statement-from"></label><label>Through<input type="date" class="form-input" id="statement-to"></label></div>
+        <div id="statement-result" aria-live="polite"></div>
+      </details>
       <details class="bank-match-resolution"><summary>How this balance adds up</summary><div id="reconcile-quick-breakdown"></div><p class="bank-match-help">Opening balance belongs before your first recorded entry. Future entries are excluded. Bank deposit holds, card authorizations, tips, interest or fees can also differ from what is recorded here.</p></details>
       <button type="button" id="reconcile-quick-ledger" class="bank-match-more">Review Ledger entries</button>
       <label class="bank-match-consent" id="reconcile-quick-consent-row" hidden><input type="checkbox" id="reconcile-quick-consent"><span id="reconcile-quick-consent-text"></span></label>
@@ -4480,6 +4505,7 @@ function showReconcileModal() {
     <footer class="bank-match-footer" id="reconcile-review-footer" hidden><p id="reconcile-result">Enter a balance to compare.</p><button type="button" id="reconcile-save" class="btn-primary" disabled>Save match</button></footer>
   </section>`;
   document.body.appendChild(overlay);
+  attachStatementReview(overlay,transactions,debt);
   const input = overlay.querySelector('#reconcile-input'), date = overlay.querySelector('#reconcile-date');
   const search = overlay.querySelector('#reconcile-search'), save = overlay.querySelector('#reconcile-save');
   const error = overlay.querySelector('#reconcile-error');
@@ -4527,6 +4553,7 @@ function showReconcileModal() {
     if (adjusting && diagnostics.duplicateGroups) notes.push(`<p>${diagnostics.duplicateGroups} group${diagnostics.duplicateGroups === 1 ? '' : 's'} of similar entries to review${diagnostics.mixedPending ? '; includes pending and posted copies' : ''}. Similar purchases may be legitimate.</p>`);
     if (adjusting && diagnostics.adjustments) notes.push(`<p>${diagnostics.adjustments} previous bank adjustment${diagnostics.adjustments === 1 ? ' is' : 's are'} already included. Adding a missing purchase after correcting its balance can count the same money twice.</p>`);
     if (summary.invalid) notes.push(`<p>${summary.invalid} invalid balance or Ledger value${summary.invalid === 1 ? ' needs' : 's need'} review before matching.</p>`);
+    if (quickAsOf.value <= today()) notes.push(bankInvestigation(transactions,state.reconciliation,quickAsOf.value,result,quickBasis.value,debt));
     overlay.querySelector('#reconcile-quick-explanation').innerHTML = notes.join('');
     const rows = [[debt ? 'Opening amount owed' : 'Opening balance',summary.opening],['Recorded income',summary.income],['Posted expenses',summary.postedExpense],['Current / posted',summary.posted],['Pending purchases',summary.pendingAmount],[debt ? 'Including pending charges' : 'Available balance',summary.available]];
     overlay.querySelector('#reconcile-quick-breakdown').innerHTML = `<dl class="bank-balance-breakdown">${rows.map(([name,value])=>`<div><dt>${name}</dt><dd>${fmt(value)}</dd></div>`).join('')}</dl>${summary.future ? `<p class="bank-match-help">${summary.future} future-dated entr${summary.future === 1 ? 'y is' : 'ies are'} excluded from this balance.</p>` : ''}${quickAsOf.value !== today() ? '<p class="bank-match-help">Older dates use the pending statuses currently recorded in the app.</p>' : ''}`;
@@ -7222,6 +7249,7 @@ function renderDashboardDawg() {
     bills: _dashBills,
     trackedBills: _trackedBillsDue,
     billMismatch: _billReserveMismatch,
+    monday: _monStr,
     days: _dashDays,
     weeks: _dashWeeks,
     perDay: dynamicSpendingLimit(_dashLiveBal, _dashStopAt, _dashBills, _dashDays),
@@ -8540,9 +8568,11 @@ function renderAdd() {
         </div>
         <div class="form-row" id="add-desc-row">
           <label class="form-label" for="add-desc">Description</label>
-          <input type="text" id="add-desc" enterkeyhint="done" class="form-input" placeholder="What was this for?" list="desc-suggestions" autocomplete="off">
+          <input type="text" id="add-desc" enterkeyhint="done" class="form-input" placeholder="Merchant or 24.50 gas yesterday" list="desc-suggestions" autocomplete="off">
           <datalist id="desc-suggestions">${_descSugg}</datalist>
         </div>
+        <div id="entry-tools"><button type="button" class="overview-link" id="quick-fill" hidden></button>
+          <div id="entry-recent" aria-label="Recent purchases"></div></div>
         <details class="entry-options" id="add-options">
           <summary><span class="entry-details-label">Details</span><span id="entry-details-summary">Account, status &amp; date</span></summary>
           <div class="entry-options-body">
@@ -10209,6 +10239,10 @@ function renderInsights() {
     <div class="page">
       <h1 class="page-title">Insights</h1>
       <p class="page-sub">${_escHtml(_currentAcct()?.name || 'Account')} · ${monthKeyLabel(curM)} through today</p>
+      <nav class="tool-nav" aria-label="Account reports">
+        <button type="button" class="overview-link" id="ins-calendar">Financial calendar</button>
+        <button type="button" class="overview-link" id="ins-recap">Monthly recap</button>
+      </nav>
       ${financialReviewHtml(curM)}
       ${renderMonthComparison(false, curM)}
 
@@ -10303,6 +10337,8 @@ function renderInsights() {
 }
 
 function attachInsights() {
+  document.getElementById('ins-calendar')?.addEventListener('click',()=>showMoneyMonth(localMonthKey()));
+  document.getElementById('ins-recap')?.addEventListener('click',()=>showMoneyMonth(localMonthKey(),true));
   attachFinancialReview();
   if (_insightsChart) { _insightsChart.destroy(); _insightsChart = null; }
   const el = document.getElementById('insights-trend');
@@ -13001,6 +13037,7 @@ function showDashboardLimitMath(kind = 'daily') {
     : '';
   showConfirmModal({
     title: daily ? 'Daily allowance' : 'Weekly limit',
+    extraAction: m.monday && !_isDebtAcct(_currentAcct()) ? {label:'Can I afford it?', run:()=>showPurchasePreview(m)} : null,
     message: `${fmt(m.balance)} balance<br>− ${fmt(m.stopAt)} minimum balance<br>− ${fmt(m.bills)} bills still due<br><strong style="color:var(--text)">= ${fmt(available)} available</strong><br><br>${resultLine}${dailyDetail}${dailyNote}${weeklyDetail}${mismatch}`,
     confirmText: 'Open Planner',
     cancelText: 'Close',
@@ -13021,6 +13058,11 @@ function showDashboardReserveReview() {
 }
 
 function attachDashboardDawg() {
+  attachHomeTools();
+  document.getElementById('home-payday')?.addEventListener('click',()=>{
+    document.querySelector('.overview-more').open=true;
+    document.querySelector('.payday-card')?.scrollIntoView({block:'center'});
+  });
   attachOverviewSparkline();
   document.getElementById('overview-reserve-review')?.addEventListener('click', showDashboardReserveReview);
   document.querySelectorAll('[data-overview-limit]').forEach(button => button.addEventListener('click', () => showDashboardLimitMath(button.dataset.overviewLimit === 'day' ? 'daily' : 'weekly')));
@@ -13632,6 +13674,16 @@ function _showFastAdd() {
       ts: Date.now(),
     };
     if (selType === 'expense') t.status = overlay.querySelector('#fas-pending').checked ? 'pending' : 'posted';
+    if(possibleDuplicate(entryHistory(fromAcct),t)) {
+      overlay.inert=true;
+      let proceed;
+      try {
+        proceed=await confirmAsync({title:'Possible duplicate',
+          message:`A similar ${_escHtml(finalDesc)} entry for ${fmt(amount)} already exists. Add it again?`,
+          confirmText:'Add anyway',cancelText:'Cancel'});
+      } finally { overlay.inert=false; }
+      if(!proceed || _closing) {error.textContent='Cancelled — duplicate not added.'; return;}
+    }
     appendAccountTransactions(fromAcct,[t]);
     if (fromAcct === currentAccountId) await autoUpdateWeeklyPlan();
     haptic([10]);
@@ -13824,7 +13876,11 @@ function attachAdd() {
     const catRow  = document.getElementById('add-cat-row');
     if (section) section.style.display = on ? '' : 'none';
     if (catRow)  catRow.style.display  = on ? 'none' : '';
-    if (on) renderSplitRows();
+    if (on) {
+      const selected=document.getElementById('add-cat').value;
+      if(cats.includes(selected) && !_splitRows.some(r=>r.amount)) _splitRows[0].cat=selected;
+      renderSplitRows();
+    }
   });
 
   document.getElementById('split-add-row-btn')?.addEventListener('click', () => {
@@ -13892,6 +13948,7 @@ function attachAdd() {
     });
   });
 
+  attachEntryTools();
   document.getElementById('add-purchase-status').hidden = document.querySelector('input[name="etype"]:checked')?.value !== 'expense';
   document.querySelector('input[name="etype"]:checked')?.dispatchEvent(new Event('change'));
   updateEntryDetails();
@@ -13901,6 +13958,11 @@ function attachAdd() {
     const submit=event.currentTarget; if(submit.disabled)return; submit.disabled=true;
     try {
     const amtVal = document.getElementById('add-amount').value;
+    if (!amtVal && !document.getElementById('entry-tools').hidden && !document.getElementById('quick-fill').hidden) {
+      document.getElementById('quick-fill').click();
+      showStatus('add-status','Check the details, then tap Add transaction to save.','success');
+      return;
+    }
     const amount = parseFloat(amtVal);
     if (!amtVal || isNaN(amount) || amount <= 0) {
       const field = document.getElementById('add-amount');
@@ -13915,9 +13977,30 @@ function attachAdd() {
     const destination = state.accounts.find(a=>a.id===document.getElementById('add-acct').value);
     if (!destination || destination.archived) { showStatus('add-status','Choose an active account.','error'); return; }
 
+    if(type!=='transfer') {
+      const description=document.getElementById('add-desc').value.trim() || '—';
+      const category=document.getElementById('add-cat').value;
+      const history=entryHistory(destination.id);
+      const splits=document.getElementById('split-toggle').checked ? _splitRows : [];
+      const duplicate=possibleDuplicate(history,{type,amount,date,description,category}) ||
+        splits.some(row=>possibleDuplicate(history,{type,amount:row.amount,date,description,category:row.cat}));
+      if(duplicate && !await confirmAsync({title:'Possible duplicate',
+        message:`A similar entry for “${_escHtml(description)}” exists on this date or was just added. Check the amount and any splits before saving again.`,
+        confirmText:'Add anyway',cancelText:'Cancel'})) {
+        showStatus('add-status','Cancelled — duplicate not added.','error'); return;
+      }
+    }
+
     // ── Split transaction mode ─────────────────────────────────────────────
     if (document.getElementById('split-toggle')?.checked && type !== 'transfer') {
       const allocated = _splitRows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+      if (_splitRows.some(r=>{
+        if (r.amount==='') return false;
+        const cents=bankMatchCents(r.amount);
+        return !(cents>0) || Math.abs(Number(r.amount)*100-cents)>1e-6;
+      })) {
+        showStatus('add-status','Each split needs a positive amount with up to two decimals.','error'); return;
+      }
       if (Math.abs(allocated - amount) > 0.005) {
         showStatus('add-status', `Split total ${fmt(allocated)} must equal ${fmt(amount)}. Adjust your splits.`, 'error');
         return;
@@ -13949,6 +14032,7 @@ function attachAdd() {
       document.getElementById('split-toggle').checked = false;
       document.getElementById('split-section').style.display = 'none';
       document.getElementById('add-cat-row').style.display   = '';
+      document.getElementById('entry-form').dispatchEvent(new Event('entry-saved'));
       playSound(type);
       haptic([30]);
       await autoUpdateWeeklyPlan();
@@ -14013,19 +14097,6 @@ function attachAdd() {
     if (type === 'expense') t.status=purchaseState;
     if (isRecurring) t.recur_month = localMonthKey();
     if (isExclude)   t.excludeFromBudget = true;
-    // Duplicate guard: warn if an identical entry was just added (same type/amount/desc/cat < 2 min ago)
-    const _dup = state.transactions.find(x =>
-      x.type === t.type && Math.abs((x.amount || 0) - t.amount) < 0.005 &&
-      (x.description || '').trim().toLowerCase() === t.description.trim().toLowerCase() &&
-      x.category === t.category && (Date.now() - (x.ts || 0)) < 120000);
-    if (_dup) {
-      const ok = await confirmAsync({
-        title: 'Possible duplicate',
-        message: `You just added "${_escHtml(t.description)}" for ${fmt(t.amount)} a moment ago. Add it again?`,
-        confirmText: 'Add anyway', cancelText: 'Cancel',
-      });
-      if (!ok) { showStatus('add-status', 'Cancelled — duplicate not added.', 'error'); return; }
-    }
     let prevBal = 0;
     for (const tx of state.transactions) prevBal += tx.type==='income' ? tx.amount : -tx.amount;
     appendAccountTransactions(t.account,[t]);
@@ -14036,6 +14107,7 @@ function attachAdd() {
     document.getElementById('add-desc').value   = '';
     document.getElementById('add-recurring').checked = false;
     if (document.getElementById('add-exclude-budget')) document.getElementById('add-exclude-budget').checked = false;
+    document.getElementById('entry-form').dispatchEvent(new Event('entry-saved'));
     playSound(t.type);
     haptic(t.type === 'income' ? [20, 50, 20] : [30]);
     if (t.type === 'expense') showRobbery(t.amount, t.description, undefined, t.category);
