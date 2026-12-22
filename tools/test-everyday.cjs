@@ -27,6 +27,15 @@ ctx.changeLedgerWithUndo('Category changed',()=>ctx.state.transactions[0].catego
 ctx.changeLedgerWithUndo('Deleted',()=>ctx.state.transactions.splice(0,1));const saved=data.get('data_main');data.set('data_main',saved+' ');assert.throws(()=>ctx.undoLedgerChange(),/Other changes/,'another tab is protected');data.set('data_main',saved);ctx.undoLedgerChange();
 fail=true;assert.throws(()=>ctx.changeLedgerWithUndo('Deleted',()=>ctx.state.transactions.splice(0,1)),/could not be saved/);assert.equal(ctx.state.transactions.length,1);fail=false;
 const beforeAtomic=JSON.stringify(ctx.state.transactions);fail=true;assert.throws(()=>ctx.appendAccountTransactions('main',[{type:'expense',amount:5},{type:'expense',amount:5}]),/Nothing was added/);assert.equal(JSON.stringify(ctx.state.transactions),beforeAtomic,'split entry writes are atomic');fail=false;
+ctx.appendAccountTransactions('main',[{type:'expense',date:'2026-11-25',amount:5},{type:'expense',date:'2026-11-25',amount:10}]);
+assert.equal(ctx.state.transactions.length,3);
+ctx.undoLedgerChange();
+assert.equal(JSON.stringify(ctx.state.transactions),beforeAtomic,'undo removes both parts and retains prior purchases');
+const entryStore=data.get('data_main');
+data.set('data_main',JSON.stringify({transactions:[purchase,purchase]}));
+assert.throws(()=>ctx.appendAccountTransactions('main',[purchase]),/another tab/);
+assert.equal(JSON.parse(data.get('data_main')).transactions.length,2);
+data.set('data_main',entryStore);
 const draft={asOf:'2026-11-25',target:'100',selected:[],savedAt:'now'};const raw=data.get('data_main');ctx.persistBankReviewDraft('main',draft);assert.equal(ctx.bankReviewStorageStamp(data.get('data_main')),ctx.bankReviewStorageStamp(raw));assert.deepEqual(JSON.parse(data.get('data_main')).transactions,[purchase]);assert.equal(ctx.state.reconciliationDraft.target,'100');
 const newer=JSON.parse(data.get('data_main'));newer.transactions.push({type:'income',date:'2026-11-25',amount:5});data.set('data_main',JSON.stringify(newer));ctx.persistBankReviewDraft('main',{...draft,target:'105'});assert.equal(JSON.parse(data.get('data_main')).transactions.length,2,'draft saving merges only draft metadata and preserves another tab’s money');data.set('data_main',raw);
 (async()=>{

@@ -1,5 +1,17 @@
 [
  {
+  "version": "5.83.0",
+  "date": "2026-12-22",
+  "changes": [
+   "Open Can I afford it? on Home to see how a purchase affects your daily and weekly limits. Check upcoming deposits and bills before you decide.",
+   "Alerts on Home flag unusual spending, upcoming bill risks and bank match reminders.",
+   "Drag across the balance chart to see past balances. Tap it to change the date range or preview the next 14 days.",
+   "Open Insights to review likely subscriptions, estimate savings and see your personal spending records.",
+   "Swipe left on a Ledger entry for quick actions. Use Favorites & rules in Ledger tools to save frequent purchases and choose categories by merchant.",
+   "Ledger loads faster with long histories. You can also search by amount and undo a new entry."
+  ]
+ },
+ {
   "version": "5.82.0",
   "date": "2026-12-22",
   "changes": [

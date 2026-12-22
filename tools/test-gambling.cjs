@@ -43,7 +43,7 @@ async function saveEntry(type, category, description = '') {
     setTimeout() {}, _debounce: fn => fn, history: { pushState() {}, back() {} },
     _postTxnToAccount: (id, t) => txns.push(t), appendAccountTransactions:(id, entries)=>txns.push(...entries), autoUpdateWeeklyPlan: async () => {},
     isExcludedFromSpend: () => false, haptic() {}, showPayday() {}, showRobbery() {},
-    checkRoast() {}, checkSpendingAlert() {}, render() {}, fmt: n => '$' + n.toFixed(2),
+    refreshLedgerUndoStorage() {}, showAddedUndo() {}, checkRoast() {}, checkSpendingAlert() {}, render() {}, fmt: n => '$' + n.toFixed(2),
   });
   vm.runInContext(everyday, context);
   vm.runInContext(functions, context);
@@ -51,6 +51,7 @@ async function saveEntry(type, category, description = '') {
   types.find(t => t.dataset.type === type).handlers.click();
   categories.find(c => c.dataset.cat === category).handlers.click();
   await nodes['#fas-submit'].handlers.click({currentTarget:nodes['#fas-submit']});
+  assert.equal(nodes['#fas-error'].textContent, '');
   assert.equal(txns.length, 1);
   return { transaction: txns[0], context };
 }

@@ -175,16 +175,25 @@ function previewPurchase(amount, math, data, asOf, monday) {
 function showPurchasePreview(math) {
   const data={account:_currentAcct(),transactions:state.transactions,bills:state.bills,plan:state.weekly_plan||{},startingBalance:state.startingBalance};
   const asOf=today();
-  const preview=amount=>previewPurchase(amount,math,data,asOf,math.monday);
-  const before=preview(0);
+  // The slider needs this week's entries and upcoming activity, not a
+  // full Ledger scan per input. Carry earlier activity into the opening.
+  const opening=accountBalanceSummary(data.transactions,data.startingBalance,financeDay(math.monday,-1));
+  const windowData=opening.valid ? {...data,startingBalance:opening.available,
+    transactions:data.transactions.filter(t=>t.date>=math.monday)} : data;
+  const preview=amount=>previewPurchase(amount,math,windowData,asOf,math.monday);
+  const before=preview(0), days=forecastDays(data,asOf,90);
+  const ceiling=Math.min(5000,Math.max(200,Math.ceil((before?.week.limit||0)*2/100)*100));
   const {root,close}=openTool('Can I afford it?',`<label for="trial-amount">Purchase today ($)</label>
     <input class="form-input" type="number" min="0.01" step="0.01" inputmode="decimal" id="trial-amount" placeholder="0.00">
+    <input type="range" id="trial-slider" aria-label="Purchase amount in dollars" min="0" max="${ceiling}" step="1" value="0">
+    <label class="projection-toggle"><input type="checkbox" id="trial-repeat"> Repeat monthly</label>
     <div id="trial-summary" aria-live="polite"></div>
     <p>Preview only. Add Entry lets you review the purchase before saving.</p>
     <button class="btn-primary" id="trial-add" type="button" disabled>Continue to Add Entry</button>`);
-  const input=root.querySelector('input'), add=root.querySelector('#trial-add');
+  const input=root.querySelector('#trial-amount'), add=root.querySelector('#trial-add');
+  const slider=root.querySelector('#trial-slider'), repeat=root.querySelector('#trial-repeat');
   function update() {
-    const after=input.validity.valid && input.value ? preview(Number(input.value)) : null;
+    const after=input.validity.valid && bankMatchCents(input.value)>0 ? preview(Number(input.value)) : null;
     add.disabled=!before || !after;
     const summary=root.querySelector('#trial-summary');
     if (!before) { summary.textContent='Review invalid Ledger amounts or dates before previewing.'; return; }
@@ -194,15 +203,24 @@ function showPurchasePreview(math) {
       ${row('This week',r=>r.week.over ? fmt(r.week.over)+' over' : fmt(r.week.left)+' left')}
       ${before.payday ? row('Until payday',r=>r.payday.gap ? fmt(r.payday.gap)+' short' : fmt(r.payday.allowance)) : ''}</div>
       ${!input.validity.valid ? '<p>Enter a positive amount with up to two decimal places.</p>' : ''}
-      ${after?.day.over ? `<p class="tool-warning">${fmt(after.day.over)} over today’s allowance after purchase.</p>` : ''}
-      ${after && after.balance < math.stopAt+math.bills ? '<p class="tool-warning">This would use money set aside for bills or your minimum balance.</p>' : ''}
+      ${after?trialStatus(Number(input.value),before,after,math,days,repeat.checked):''}
       ${!before.payday ? '<p>Set a future paycheck in Accounts for a payday estimate.</p>' : ''}`;
   }
-  input.oninput=update; update();
+  input.oninput=()=>{
+    slider.max=Math.max(ceiling,Math.ceil(Number(input.value)||0));slider.value=input.value||0;update();
+  };
+  slider.oninput=()=>{input.value=slider.value==='0'?'':slider.value;update();};
+  repeat.onchange=update;
+  update();
   add.onclick=()=>{
     close(); _quickAddType='expense'; showTab('add');
     const amount=document.getElementById('add-amount');
     amount.value=input.value; amount.dispatchEvent(new Event('input',{bubbles:true}));
+    if(repeat.checked) {
+      document.getElementById('add-options').open=true;
+      const box=document.getElementById('add-recurring');
+      box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));
+    }
   };
 }
 
@@ -238,7 +256,7 @@ function attachEntryTools() {
     amount.value=row.amount; desc.value=row.description;
     if(row.date) field('date').value=row.date;
     if (!category._userTouched) {
-      const guess=row.category || _guessCategory(row.description,'expense') || 'Other';
+      const guess=categoryRule(row.description,account.value) || row.category || _guessCategory(row.description,'expense',null,account.value) || 'Other';
       const listed=[...category.options].some(o=>o.value===guess);
       category.value=listed ? guess : '__custom__';
       field('cat-custom').style.display=listed ? 'none' : '';
@@ -249,12 +267,13 @@ function attachEntryTools() {
     update();
   }
   function shortcuts() {
-    const seen=new Set();
-    const choices=entryHistory(account.value).filter(t=>t.type==='expense' && !t._xfer && !isExcludedFromSpend(t)
+    const favorites=accountShortcuts(account.value).filter(r=>r.favorite);
+    const seen=new Set(favorites.map(r=>r.key));
+    const choices=favorites.concat(entryHistory(account.value).filter(t=>t.type==='expense' && !t._xfer && !isExcludedFromSpend(t)
       && t.date<=today() && t.amount>0 && t.description && t.description!=='—')
       .sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0))
-      .filter(t=>{const key=String(t.description).trim().toLowerCase(); if(seen.has(key)) return false; seen.add(key); return true;}).slice(0,3);
-    recent.innerHTML=choices.map((t,i)=>`<button type="button" data-recent="${i}">${_escHtml(t.description)} <span class="comparison-value">${fmt(t.amount)}</span></button>`).join('');
+      .filter(t=>{const key=String(t.description).trim().toLowerCase(); if(seen.has(key)) return false; seen.add(key); return true;}).slice(0,3));
+    recent.innerHTML=choices.map((t,i)=>`<button type="button" data-recent="${i}">${t.favorite?"★ ":""}${_escHtml(t.description)} <span class="comparison-value">${fmt(t.amount)}</span></button>`).join('');
     recent.onclick=e=>{
       const choice=choices[e.target.closest('[data-recent]')?.dataset.recent];
       if(choice) populate({...choice,date:null});
@@ -267,6 +286,7 @@ function attachEntryTools() {
   });
   form.addEventListener('input',update); form.addEventListener('change',update);
   account.addEventListener('change',shortcuts);
+  form.addEventListener('history-updated',shortcuts);
   form.addEventListener('entry-saved',()=>{
     category._userTouched=false;
     shortcuts();
@@ -307,6 +327,8 @@ function calendarMonth(data, month, asOf) {
     const cents=bankMatchCents(t.amount);
     if(cents==null || cents<0 || !['expense','income'].includes(t.type)) return null;
     const amount=cents*(t.type==='income'?1:-1);
+    // Earlier recorded activity needs no calendar rows or matching buckets.
+    if(t.date<start && t.date<asOf) {balance+=signed*amount;continue;}
     add(t.date,t.description||t.category||'Recorded entry',amount,isBillTxn(t)?'bill':t.type);
   }
   const ps=data.account?.paySchedule;

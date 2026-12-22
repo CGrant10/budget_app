@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.82.0';
+const VERSION = '5.83.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -67,9 +67,11 @@ function _learnedCategoryMap() {
   for (const k in counts) out[k] = Object.entries(counts[k]).sort((a, b) => b[1] - a[1])[0][0];
   return out;
 }
-function _guessCategory(description, type, learned) {
+function _guessCategory(description, type, learned, accountId=currentAccountId) {
   if (type === 'income') return 'Income';
   if (!description) return 'Other';
+  const rule=!learned && categoryRule(description,accountId);
+  if(rule)return rule;
   const norm = _normDesc(description);
   const map  = learned || _learnedCategoryMap();
   if (norm && map[norm]) return map[norm];
@@ -139,8 +141,9 @@ const _D = { bg:'#111112', surface:'#1a1a1b', surface2:'#242425', card:'#1e1e1f'
 const THEMES = {
   dark: {
     label:'Dark', shortLabel:'Green',
-    ..._D,
-    accent:'#62b898', accent2:'#997060', success:'#62b898', warn:'#c0a038', danger:'#c05050',
+    ..._D, bg:'#101314', surface:'#171c1e', surface2:'#242b2c', card:'#1c2224',
+    text:'#edf2f1', muted:'#a3b0ae', border:'#303839',
+    accent:'#75d8b1', accent2:'#95bbee', success:'#79d8aa', warn:'#e7bb7a', danger:'#f28b85',
     grad:'linear-gradient(135deg, #283530 0%, #62b898 100%)',
     cats:{ Food:'#62b898', Gas:'#c05858', Car:'#6888a8', Boat:'#4898a8', Tools:'#b87840', Home:'#7ca048', Entertainment:'#8890a8', Health:'#4090a8', Other:'#787880' },
   },
@@ -213,8 +216,8 @@ const THEMES = {
   },
   light: {
     label:'Light', shortLabel:'Mint',
-    bg:'#f5f5f7', surface:'#ffffff', surface2:'#ececef', card:'#ffffff',
-    accent:'#2fa56f', accent2:'#9a7850', success:'#3a9e6e', warn:'#9a7d12', danger:'#cc3b30',
+    bg:'#f4f7f6', surface:'#ffffff', surface2:'#e7efeb', card:'#ffffff',
+    accent:'#117057', accent2:'#456997', success:'#167350', warn:'#91620e', danger:'#b32f41',
     grad:'linear-gradient(135deg, #1a4030 0%, #5ab592 100%)',
     text:'#1d1d1f', muted:'#5b5b60', border:'#e3e3e6', light:true, font:'default',
     cats:{ Food:'#4aaa80', Gas:'#a84040', Car:'#4858a0', Boat:'#308898', Tools:'#986030', Home:'#608038', Entertainment:'#804898', Health:'#308898', Other:'#606078' },
@@ -303,9 +306,9 @@ const THEMES = {
   gengar: {
     label:'Gengar', shortLabel:'Gengar', pokemon:true, mascot:'./poke-gengar.gif',
     tagline:'DEBT DIES<br>IN THE DARK.', splashTagline:'Ghost-type budgeting.',
-    bg:'#14101c', surface:'#1c1726', surface2:'#2a2236', card:'#241d31',
-    text:'#f0ecf7', muted:'#9a8fb0', border:'rgba(179,136,255,.18)',
-    accent:'#b388ff', accent2:'#7c5fd6', success:'#43c98a', warn:'#e0c14a', danger:'#ff6b6b',
+    bg:'#110f19', surface:'#1c1828', surface2:'#2d2540', card:'#211c30',
+    text:'#f4f1fb', muted:'#afa5c6', border:'#39324d',
+    accent:'#bc9aff', accent2:'#8ca0fa', success:'#67dabc', warn:'#ebc980', danger:'#fa879c',
     gl1:'rgba(179,136,255,.95)', gl2:'rgba(236,90,210,.85)',
     grad:'linear-gradient(135deg, #2a2236 0%, #b388ff 100%)', font:'default',
     cats:{ Food:'#b388ff', Gas:'#ff6b6b', Car:'#7c8cff', Boat:'#5fd6c0', Tools:'#d9a520', Home:'#9a7cff', Entertainment:'#e07cd0', Health:'#5fb6e0', Other:'#9a8fb0' },
@@ -336,9 +339,9 @@ const THEMES = {
   bears: {
     label:'Chicago Bears', shortLabel:'Bears', team:true, mascot:'./team-bears.png',
     tagline:'BEAR DOWN<br>ON YOUR BUDGET.', splashTagline:'Bear Down, Chicago.',
-    bg:'#101925', surface:'#172333', surface2:'#213044', card:'#1b293a',
+    bg:'#0d1622', surface:'#152336', surface2:'#23364b', card:'#192a3e',
     text:'#edf0f4', muted:'#a3afbf', border:'#304054',
-    accent:'#eca27b', accent2:'#93abc7', success:'#83c7a5', warn:'#dcbb7c', danger:'#ef9494',
+    accent:'#ffa876', accent2:'#91bded', success:'#83c7a5', warn:'#dcbb7c', danger:'#ef9494',
     gl1:'rgba(227,90,35,.95)', gl2:'rgba(95,150,235,.85)',
     grad:'linear-gradient(135deg, #172333 0%, #b6532e 100%)', font:'system',
     cats:{ Food:'#e35a23', Gas:'#ff6b6b', Car:'#5a7cf0', Boat:'#46c0ec', Tools:'#e0a020', Home:'#e8852a', Entertainment:'#9a7cff', Health:'#46a6ec', Other:'#8b97ad' },
@@ -358,9 +361,9 @@ const THEMES = {
   knights: {
     label:'Vegas Golden Knights', shortLabel:'Knights', team:true, mascot:'./team-knights.png',
     tagline:'GO KNIGHT<br>OR GO HOME.', splashTagline:'Knights of the realm.',
-    bg:'#171a1e', surface:'#20252c', surface2:'#2a3038', card:'#242a32',
+    bg:'#151719', surface:'#1e2226', surface2:'#2d3236', card:'#24282c',
     text:'#eff0ee', muted:'#a7afb7', border:'#373e48',
-    accent:'#d3bb87', accent2:'#d993a0', success:'#87c2a3', warn:'#d3bb87', danger:'#e69aa5',
+    accent:'#e4c583', accent2:'#c6aeb4', success:'#87c2a3', warn:'#d3bb87', danger:'#e69aa5',
     gl1:'rgba(193,164,99,.98)', gl2:'rgba(200,16,46,.85)',
     grad:'linear-gradient(135deg, #20252c 0%, #796132 100%)', font:'system',
     cats:{ Food:'#c1a463', Gas:'#c8102e', Car:'#5a7cf0', Boat:'#46c0ec', Tools:'#d8b66a', Home:'#a0894f', Entertainment:'#9a7cff', Health:'#46a6ec', Other:'#99a1a6' },
@@ -1899,6 +1902,7 @@ function resolveThemeFont(theme, settings = {}) {
 }
 
 function applyFontStyle(style) {
+  document.body.toggleAttribute('data-native-font',themeFontPreference(loadSettings())==='theme');
   const map = {
     default:    "'Plus Jakarta Sans', sans-serif",
     system:     "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -3126,7 +3130,7 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
   const arrow = icon('arrow-right'), add = icon('plus');
   return `<div class="dawg-page overview-page${activeSkin() ? ' sk-page' : ''}">
     ${gettingStartedHtml()}${backupBannerHtml()}
-    <header class="overview-heading"><div class="overview-identity"><img class="overview-mark" src="${mascotSrc()}" alt=""><div><h1>${period.past ? 'Month in review' : 'Overview'}</h1></div></div>
+    <header class="overview-heading"><div class="overview-identity"><button id="home-records" type="button" aria-label="Personal records" title="Personal records"><img class="overview-mark" src="${mascotSrc()}" alt=""></button><div><h1>${period.past ? 'Month in review' : 'Overview'}</h1></div></div>
     <nav class="overview-month-nav" aria-label="Dashboard month"><button type="button" id="dash-month-prev" class="overview-month-arrow" aria-label="Previous month"${period.month <= '1900-01' ? ' disabled' : ''}>${arrow}</button><label><span class="sr-only">Dashboard month</span><input type="month" id="dash-month-select" value="${period.month}" min="1900-01" max="${period.current}" aria-label="Dashboard month"></label><button type="button" id="dash-month-next" class="overview-month-arrow" aria-label="Next month"${!period.past ? ' disabled' : ''}>${arrow}</button>${period.past ? '<button type="button" class="overview-month-current" id="dash-month-current" aria-label="Back to this month">This month</button>' : ''}</nav>
       <button type="button" class="overview-privacy dash-privacy-btn" id="dash-privacy-btn" aria-label="Toggle balance privacy" aria-pressed="${_amountsHidden()}">${_eyeIconSvg(_amountsHidden())}</button></header>
     <div class="overview-summary">
@@ -3148,6 +3152,10 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
       </div>${inputs.math.billMismatch ? `<button type="button" id="overview-reserve-review" class="overview-reserve-review"><span class="overview-reserve-dot" aria-hidden="true"></span><span>Bills reserve needs review</span>${arrow}</button>` : ''}${inputs.math.balance <= inputs.math.stopAt + inputs.math.bills ? '<p class="overview-reserve-note">Bills and buffer use your balance.</p>' : ''}
     </section>`}
     </div>
+    ${period.past?'':`<nav class="tool-nav home-fast" aria-label="Planning tools">
+      <button class="overview-link" type="button" id="home-trial">Can I afford it? ${arrow}</button>
+      <button type="button" class="overview-link" id="home-alerts">${ICONS.bell} Alerts <span id="alert-count"></span></button>
+    </nav>`}
     <div class="overview-columns">
       <section class="overview-activity" aria-labelledby="overview-activity-title"><div class="overview-section-heading"><h2 id="overview-activity-title">${period.past ? 'Month’s activity' : 'Recent activity'}</h2><div class="overview-activity-actions">${!period.past ? `<button type="button" class="overview-add" data-overview-go="add"><span class="overview-add-face">${add}<span>Add</span></span></button>` : ''}<button type="button" class="overview-link" data-overview-go="ledger"${period.past ? ` data-overview-month="${period.month}"` : ''}>Ledger ${arrow}</button></div></div>
         ${recent.length ? `<div class="overview-list">${recent.map(t => `<button type="button" class="overview-activity-row" data-overview-txn="${t.index}">
@@ -3157,9 +3165,10 @@ function renderEverydayDashboard(balance, inputs, gamblingMonth, gamblingAll) {
         ${bills.length ? `<div class="overview-list">${bills.slice(0,2).map(b => `<button type="button" class="overview-bill-row" data-overview-bill="${b.index}" data-overview-month="${b.date.slice(0,7)}"><span class="overview-entry-icon${b.days < 0 ? ' is-overdue' : ''}" aria-hidden="true">${icon(/\b(internet|wifi|broadband)\b/i.test(b.name) ? 'wifi' : /\b(car|auto)\b/i.test(b.name) ? 'car' : 'calendar-blank')}</span><span class="overview-entry-main"><strong>${_escHtml(b.name)}</strong><small${b.days < 0 ? ' class="overview-overdue"' : ''}>${period.past ? (b.paid ? 'Paid' : 'Unpaid')+' · '+shortDate(b.date) : b.days < 0 ? 'Overdue · '+shortDate(b.date) : b.days === 0 ? 'Due today' : b.days === 1 ? 'Tomorrow · '+shortDate(b.date) : new Date(b.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})+' · '+shortDate(b.date)}</small></span><span class="overview-entry-amount comparison-value">${fmt(b.amount)}</span></button>`).join('')}</div>` : period.past ? '<div class="overview-empty"><p>No bills recorded for this month.</p></div>' : '<div class="overview-empty"><p>No unpaid bills due in the next 7 days.</p><span>Review your full schedule in Bills.</span></div>'}
       </section>
     </div>
-    <nav class="tool-nav" aria-label="Home tools">
+    <nav class="tool-nav home-links" aria-label="Home tools">
       <button type="button" class="overview-link" id="home-calendar"><span class="overview-icon overview-icon-calendar-blank" aria-hidden="true"></span>Calendar</button>
       <button type="button" class="overview-link" id="home-recap">Monthly recap</button>
+      <button type="button" class="overview-link" data-overview-go="insights">Insights</button>
       <button type="button" class="overview-link" id="home-layout">Customize</button>
     </nav>
     <details class="overview-more"><summary>More insights</summary><div class="overview-more-body">
@@ -3225,15 +3234,19 @@ function attachOverviewSparkline() {
   };
   draw();
   const observer = new ResizeObserver(draw); observer.observe(canvas);
-  _overviewSparkCleanup = () => observer.disconnect();
+  _overviewSparkCleanup = () => {observer.disconnect();clearTimeout(reset);};
   _overviewSparkCleanup.redraw = draw;
-  document.getElementById('overview-history-preview')?.addEventListener('click', () => {
-    const more = document.querySelector('.overview-more'), history = document.getElementById('home-chart');
-    if (!more || !history) return;
-    more.open = true; history.open = true;
-    history.querySelector('summary')?.focus({preventScroll:true});
-    history.scrollIntoView({behavior:_reduceMotion() ? 'instant' : 'smooth',block:'center'});
-  });
+  const button=document.getElementById('overview-history-preview');
+  const dates=button.querySelector('.overview-spark-dates'), initial=dates.innerHTML;
+  let reset;
+  chartTouch(canvas,history.length,i=>{
+    const day=history[i];
+    dates.innerHTML=`<strong>${financeLabel(day.date)}</strong><strong class="comparison-value">${fmt(day.balance)}</strong>`;
+    canvas.parentElement.style.setProperty('--cursor',100*i/(history.length-1)+'%');
+    clearTimeout(reset);
+    reset=setTimeout(()=>{dates.innerHTML=initial;canvas.parentElement.style.removeProperty('--cursor');},2200);
+  },true);
+  button.onclick=()=>exploreBalances(canvas.dataset.asOf,history.length);
 }
 
 function goalTargetAmount(goal) {
@@ -5199,17 +5212,23 @@ function checkWeekMilestone() {
 function appendAccountTransactions(accountId, entries) {
   const account = state.accounts.find(a=>a.id===accountId && !a.archived);
   if (!account) throw new Error('Choose an active account.');
+  const key=accountDataKey(accountId);
+  const stored=JSON.parse(localStorage.getItem(key)||'{}');
+  const prior=stored.transactions||[];
   if (accountId === currentAccountId) {
     const before=state.transactions;
+    if(JSON.stringify(prior)!==JSON.stringify(before))throw Error('Your Ledger changed in another tab. Reload before adding.');
     state.transactions=[...before,...entries];
     if (!_save()) { state.transactions=before; throw new Error('The entry could not be saved. Nothing was added.'); }
   } else {
-    const key=accountDataKey(accountId), data=JSON.parse(localStorage.getItem(key)||'{}');
-    data.transactions=[...(data.transactions || []),...entries];
+    const data=stored;
+    data.transactions=[...prior,...entries];
     try { localStorage.setItem(key,JSON.stringify(data)); }
     catch { throw new Error('The entry could not be saved. Nothing was added.'); }
     _calcVer++;
   }
+  _ledgerUndo={label:entries.length>1?'Split added':'Entry added',added:true,accountId,before:prior,
+    after:JSON.stringify([...prior,...entries]),stored:localStorage.getItem(key)};
 }
 
 // Local purchase state. Older entries are posted; transfers and bill payments
@@ -8634,6 +8653,29 @@ function renderAdd() {
 }
 
 // ── ledger ─────────────────────────────────────────────────────────────────
+// Build the form only when its row opens. This also discards unsaved edits on Cancel.
+function ledgerEditFields(index) {
+  const t=state.transactions[index], cats=getCategories();
+  const allCats   = cats.includes(t.category) ? cats : [...cats, t.category];
+  const catOptions = allCats.map(c =>
+      `<option value="${_escHtml(c)}"${c === t.category ? ' selected' : ''}>${_escHtml(c)}</option>`).join('');
+  return `
+          <h3 class="ie-heading">Edit transaction</h3>
+          <div class="ie-grid">
+            <label class="ie-field">Type<select class="form-input ie-type"><option value="expense"${t.type === 'expense' ? ' selected' : ''}>Expense</option><option value="income"${t.type === 'income' ? ' selected' : ''}>Income</option></select></label>
+            <label class="ie-field">Amount ($)<input type="number" class="form-input ie-amount" value="${_escHtml(t.amount)}" step="0.01" min="0.01" inputmode="decimal"></label>
+            <label class="ie-field">Date<input type="date" class="form-input ie-date" value="${_escHtml(t.date)}"></label>
+            <label class="ie-field">Category<select class="form-input ie-cat">${catOptions}</select></label>
+            <label class="ie-field ie-field-wide">Description<input type="text" class="form-input ie-desc" value="${_escHtml(t.description||'')}" placeholder="Description"></label>
+          </div>
+          ${t.type === 'expense' && !t._xfer && !isBillTxn(t) ? `<label class="ie-status-label">Purchase status<select class="form-input ie-status" aria-label="Purchase status"><option value="posted"${!isPendingPurchase(t) ? ' selected' : ''}>Posted</option><option value="pending"${isPendingPurchase(t) ? ' selected' : ''}>Pending</option></select></label>` : ''}
+          <label class="ie-exclude-label"><input type="checkbox" class="ie-exclude"${t.excludeFromBudget ? ' checked' : ''}> Don't count toward weekly spending</label>
+          <div class="ie-btns">
+            <button class="btn-sm ie-save" data-idx="${index}">Save changes</button>
+            <button class="ie-cancel">Cancel</button>
+          </div>`;
+}
+
 function renderLedger() {
   // Read live disclosure state before replacing the page. Native toggle events
   // can be queued after a fast filter change or a page transition.
@@ -8668,10 +8710,7 @@ function renderLedger() {
   if (ledgerCatFilter)  rows = rows.filter(t => t.category === ledgerCatFilter);
   if (ledgerDateFrom)   rows = rows.filter(t => t.date >= ledgerDateFrom);
   if (ledgerDateTo)     rows = rows.filter(t => t.date <= ledgerDateTo);
-  if (ledgerFilter)     rows = rows.filter(t =>
-    t.description.toLowerCase().includes(ledgerFilter) ||
-    t.category.toLowerCase().includes(ledgerFilter) ||
-    String(t.amount).includes(ledgerFilter));
+  if (ledgerFilter) rows=rows.filter(t=>matchesLedgerQuery(t,ledgerFilter));
 
   rows.sort((a, b) => {
     if (ledgerSort === 'date-desc')   return b.date.localeCompare(a.date) || b._i - a._i;
@@ -8682,10 +8721,7 @@ function renderLedger() {
   });
 
   const runBal = calcRunningBalances();
-  // Hoist work that doesn't vary per row: account lookup map + a Set for the
-  // "is this category already in the list" check (was rebuilt for every row).
   const acctById = new Map(state.accounts.map(a => [a.id, a]));
-  const catSet   = new Set(cats);
   // Cap how many rows hit the DOM at once — long ledgers otherwise build
   // thousands of nodes on every render/search keystroke.
   const totalRows = rows.length;
@@ -8706,9 +8742,6 @@ function renderLedger() {
       <div class="ledger-meta"><time>${_escHtml(date)}</time><span class="ledger-category">${_escHtml(t.category)}</span></div>
       <div class="ledger-tags">${_crossAcct ? `<span class="acct-badge">${_escHtml(t._acctName)}</span>` : acctBadge}${exTag}${isPendingPurchase(t) ? '<span class="purchase-pending">Pending</span>' : ''}</div>
     </div>`;
-    const allCats   = catSet.has(t.category) ? cats : [...cats, t.category];
-    const catOptions = allCats.map(c =>
-      `<option value="${_escHtml(c)}"${c === t.category ? ' selected' : ''}>${_escHtml(c)}</option>`).join('');
     // Cross-account rows are read-only: account badge, no running balance / edit / delete.
     if (_crossAcct) {
       return `
@@ -8733,28 +8766,14 @@ function renderLedger() {
               <div>
                 ${isPendingPurchase(t) ? `<button type="button" class="ledger-post-btn" data-idx="${t._i}">Mark posted</button>` : ''}
                 <button class="ledger-edit-btn" data-idx="${t._i}" aria-label="Edit ${_escHtml(t.description||'transaction')}">Edit</button>
+                ${!isBillTxn(t) && !t._xfer && !t._bankAdjustment ? `<button type="button" class="ledger-copy">Duplicate</button>
+                  ${t.type==='expense' && merchantKey(t.description) && merchantKey(t.description)!=='—'?'<button type="button" class="ledger-rule">Favorites &amp; rules</button>':''}`:''}
                 <button class="ledger-delete" data-idx="${t._i}" aria-label="Delete ${_escHtml(t.description||'transaction')}">Delete</button>
               </div>
             </details>
           </div>
         </div>
-        <div class="ledger-inline-edit">
-          <h3 class="ie-heading">Edit transaction</h3>
-          <div class="ie-grid">
-            <label class="ie-field">Type<select class="form-input ie-type"><option value="expense"${t.type === 'expense' ? ' selected' : ''}>Expense</option><option value="income"${t.type === 'income' ? ' selected' : ''}>Income</option></select></label>
-            <label class="ie-field">Amount ($)<input type="number" class="form-input ie-amount" value="${t.amount}" step="0.01" min="0.01" inputmode="decimal"></label>
-            <label class="ie-field">Date<input type="date" class="form-input ie-date" value="${t.date}"></label>
-            <label class="ie-field">Category<select class="form-input ie-cat">${catOptions}</select></label>
-            <label class="ie-field ie-field-wide">Description<input type="text" class="form-input ie-desc" value="${_escHtml(t.description)}" placeholder="Description"></label>
-          </div>
-          ${t.type === 'expense' && !t._xfer && !isBillTxn(t) ? `<label class="ie-status-label">Purchase status<select class="form-input ie-status" aria-label="Purchase status"><option value="posted"${!isPendingPurchase(t) ? ' selected' : ''}>Posted</option><option value="pending"${isPendingPurchase(t) ? ' selected' : ''}>Pending</option></select></label>` : ''}
-          <label class="ie-exclude-label"><input type="checkbox" class="ie-exclude"${t.excludeFromBudget ? ' checked' : ''}> Don't count toward weekly spending</label>
-          <div class="ie-btns">
-            <button class="btn-sm ie-save" data-idx="${t._i}">Save changes</button>
-            <button class="ie-cancel">Cancel</button>
-          </div>
-        </div>
-        <button class="swipe-delete-btn" data-idx="${t._i}">Delete</button>
+        <div class="ledger-inline-edit"></div>
       </div>`;
   }).join('');
 
@@ -8775,7 +8794,7 @@ function renderLedger() {
       <div class="ledger-filter-bar">
         <div class="lf-row1 ledger-search-box">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-          <input type="search" id="ledger-search" class="form-input lf-search" placeholder="Search…" value="${_escHtml(ledgerFilter)}" aria-label="Search transactions">
+          <input type="search" id="ledger-search" class="form-input lf-search" placeholder="Merchant or amount" value="${_escHtml(ledgerFilter)}" aria-label="Search transactions">
         </div>
         <details id="ledger-filter-options" class="ledger-options"${ledgerFiltersOpen ? ' open' : ''}>
           <summary><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Filters <span>${[ledgerStatusFilter !== 'all', ledgerTypeFilter !== 'all', !!ledgerCatFilter, !!ledgerDateFrom, !!ledgerDateTo, ledgerAllAccounts].filter(Boolean).length || ''}</span></summary>
@@ -8811,6 +8830,7 @@ function renderLedger() {
         <details id="ledger-tools-options" class="ledger-options"${ledgerToolsOpen || _ledgerSelectMode ? ' open' : ''}>
           <summary>Tools <i class="overview-icon overview-icon-caret-right" aria-hidden="true"></i></summary>
           <div class="ledger-options-body lf-row4">
+          <button id="ledger-shortcuts" class="btn-xs">Favorites &amp; rules</button>
           <button id="ledger-export-csv" class="btn-xs"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>CSV</button>
           <button id="ledger-find-dupes" class="btn-xs" title="Scan for duplicate transactions"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Duplicates</button>
           <button id="ledger-find-amount" class="btn-xs" title="Find transactions that add up to an amount"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Find $</button>
@@ -10240,6 +10260,9 @@ function renderInsights() {
       <h1 class="page-title">Insights</h1>
       <p class="page-sub">${_escHtml(_currentAcct()?.name || 'Account')} · ${monthKeyLabel(curM)} through today</p>
       <nav class="tool-nav" aria-label="Account reports">
+        <button type="button" class="overview-link" id="ins-alerts">Alerts</button>
+        <button type="button" class="overview-link" id="ins-records">Personal records</button>
+        <button type="button" class="overview-link" id="ins-subscriptions">Subscriptions</button>
         <button type="button" class="overview-link" id="ins-calendar">Financial calendar</button>
         <button type="button" class="overview-link" id="ins-recap">Monthly recap</button>
       </nav>
@@ -12803,40 +12826,23 @@ function parseExcelDate(raw) {
   return null;
 }
 
-// ── swipe to delete ────────────────────────────────────────────────────────
-let _swipeDeleteDocListenerAdded = false;
+// Swipe exposes the same actions as the keyboard-accessible menu.
 function attachSwipeDelete() {
-  let startX, startY, swipedRow = null;
-  document.querySelectorAll('.ledger-row').forEach(row => {
-    row.addEventListener('touchstart', e => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; }, { passive: true });
-    row.addEventListener('touchmove', e => {
-      if (_ledgerSelectMode) return;   // swipe disabled while selecting
-      const dx = e.touches[0].clientX - startX;
-      const dy = Math.abs(e.touches[0].clientY - startY);
-      if (dy > 20) return;
-      if (dx < -40) { if (swipedRow && swipedRow !== row) swipedRow.classList.remove('swiped'); row.classList.add('swiped'); swipedRow = row; }
-      else if (dx > 20) { row.classList.remove('swiped'); if (swipedRow === row) swipedRow = null; }
-    }, { passive: true });
-  });
-  if (!_swipeDeleteDocListenerAdded) {
-    _swipeDeleteDocListenerAdded = true;
-    document.addEventListener('touchstart', e => {
-      if (swipedRow && !swipedRow.contains(e.target)) { swipedRow.classList.remove('swiped'); swipedRow = null; }
-    }, { passive: true });
-  }
-  document.querySelectorAll('.swipe-delete-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const idx = parseInt(btn.dataset.idx);
-      // Clear swiped state immediately — prevents the document touchstart handler
-      // from firing a layout-shift animation while the modal confirm button is being tapped
-      if (swipedRow) { swipedRow.classList.remove('swiped'); swipedRow = null; }
-      showConfirmModal({
-        title: 'Delete Transaction', danger: true,
-        message: 'Delete this transaction? This cannot be undone.',
-        confirmText: 'Delete',
-        onConfirm: async () => { await api.deleteTransaction(idx); rerenderKeepScroll(); },
-      });
-    });
+  document.querySelectorAll('.ledger-row:not(.ledger-row-ro)').forEach(row=>{
+    const menu=row.querySelector('.ledger-row-actions');
+    if(!menu)return;
+    let start;
+    row.ontouchstart=e=>{
+      start=e.touches.length===1 && !e.target.closest('.ledger-inline-edit') ? e.touches[0] : null;
+    };
+    row.ontouchend=e=>{
+      if(!start || _ledgerSelectMode || !e.changedTouches.length)return;
+      const end=e.changedTouches[0], dx=end.clientX-start.clientX, dy=end.clientY-start.clientY;
+      start=null;
+      if(Math.abs(dx)<45 || Math.abs(dx)<2*Math.abs(dy))return;
+      document.querySelectorAll('.ledger-row-actions[open]').forEach(m=>m.open=false);
+      menu.open=dx<0;
+    };
   });
 }
 
@@ -13540,8 +13546,8 @@ function _showFastAdd() {
   };
   const autoCat = () => {
     if (catTouched || selType !== 'expense') return;
-    const guess = _guessCategory(overlay.querySelector('#fas-desc')?.value.trim(), 'expense');
-    if (guess && guess !== 'Other') pickCat(guess);
+    const guess = _guessCategory(overlay.querySelector('#fas-desc')?.value.trim(), 'expense', null, fromAcct);
+    if (guess && (guess !== 'Other' || categoryRule(_fasDesc.value,fromAcct))) pickCat(guess);
   };
   const _fasDesc = overlay.querySelector('#fas-desc');
   _fasDesc?.addEventListener('input', _debounce(autoCat, 350));
@@ -13557,7 +13563,7 @@ function _showFastAdd() {
       });
     });
   };
-  wireAccts('fas-from-accts', id => { fromAcct = id; });
+  wireAccts('fas-from-accts', id => { fromAcct = id; autoCat(); });
   wireAccts('fas-to-accts',   id => { toAcct = id; });
 
   // "Frequent" template chips — tap to pre-fill amount / category / description
@@ -13685,18 +13691,23 @@ function _showFastAdd() {
       if(!proceed || _closing) {error.textContent='Cancelled — duplicate not added.'; return;}
     }
     appendAccountTransactions(fromAcct,[t]);
-    if (fromAcct === currentAccountId) await autoUpdateWeeklyPlan();
+    if (fromAcct === currentAccountId) {
+      await autoUpdateWeeklyPlan();
+      refreshLedgerUndoStorage();
+    }
     haptic([10]);
     if (selType === 'expense') { showRobbery(amount, finalDesc, fromAcct, selCat); checkRoast(selCat); checkSpendingAlert(selCat); }
     else showPayday(amount, finalDesc, fromAcct, incomeCategory);
     close();
     render();
+    showAddedUndo();
     } catch(error) { overlay.querySelector('#fas-error').textContent=error.message || 'The entry could not be saved.'; }
     finally { if(!_closing)submit.disabled=false; }
   });
 }
 
 function attachHandlers() {
+  attachFinanceTools();
   switch (currentTab) {
     case 'dashboard':
       attachDashboardDawg();
@@ -13916,13 +13927,14 @@ function attachAdd() {
       if (_catEl._userTouched) return;
       const etype = document.querySelector('input[name="etype"]:checked')?.value || 'expense';
       if (etype !== 'expense') return;
-      const guess = _guessCategory(_descEl.value.trim(), 'expense');
-      if (guess && guess !== 'Other' && [..._catEl.options].some(o => o.value === guess)) {
+      const guess = _guessCategory(_descEl.value.trim(), 'expense', null, document.getElementById('add-acct').value);
+      if (guess && (guess !== 'Other' || categoryRule(_descEl.value,document.getElementById('add-acct').value)) && [..._catEl.options].some(o => o.value === guess)) {
         _catEl.value = guess; updateEntryDetails();
       }
     };
     _descEl.addEventListener('input', _debounce(_autoCat, 350));
     _descEl.addEventListener('blur', _autoCat);
+    document.getElementById('add-acct').addEventListener('change',_autoCat);
   }
 
   // Show/hide transfer-specific fields
@@ -13949,6 +13961,7 @@ function attachAdd() {
   });
 
   attachEntryTools();
+  fillEntryCopy();
   document.getElementById('add-purchase-status').hidden = document.querySelector('input[name="etype"]:checked')?.value !== 'expense';
   document.querySelector('input[name="etype"]:checked')?.dispatchEvent(new Event('change'));
   updateEntryDetails();
@@ -14036,6 +14049,7 @@ function attachAdd() {
       playSound(type);
       haptic([30]);
       await autoUpdateWeeklyPlan();
+      refreshLedgerUndoStorage();showAddedUndo();
       if (_returnToBankReview) await returnToBankReview();
       return;
     }
@@ -14101,6 +14115,7 @@ function attachAdd() {
     for (const tx of state.transactions) prevBal += tx.type==='income' ? tx.amount : -tx.amount;
     appendAccountTransactions(t.account,[t]);
     await autoUpdateWeeklyPlan(); // runs on every transaction so dashboard always matches planner
+    refreshLedgerUndoStorage();showAddedUndo();
     const newBal = prevBal + (t.type==='income' ? t.amount : -t.amount);
     showStatus('add-status', `✓ Added ${t.type}: ${fmt(t.amount)} (${t.category})`, 'success');
     document.getElementById('add-amount').value = '';
@@ -14314,7 +14329,7 @@ function _refreshLedgerList() {
   tmp.innerHTML = renderLedger();
   const newList = tmp.querySelector('.ledger-list');
   if (newList) {
-    curList.innerHTML = newList.innerHTML;
+    curList.replaceChildren(...newList.childNodes);
     curList.className = newList.className;
   }
   document.querySelectorAll('.ledger-view-tabs .lv-tab,.type-pills .type-pill').forEach(btn => {
@@ -14409,6 +14424,14 @@ async function _onLedgerListClick(e) {
     // not a row (e.g. "Show all") → fall through to normal handling
   }
 
+  const shortcut=e.target.closest('.ledger-copy,.ledger-rule');
+  if(shortcut) {
+    const t=state.transactions[Number(shortcut.closest('.ledger-row').dataset.idx)];
+    if(!t || t._xfer || t._bankAdjustment || isBillTxn(t))return;
+    if(shortcut.classList.contains('ledger-copy'))duplicateEntry(t);
+    else shortcutManager(t);
+    return;
+  }
   const editBtn = e.target.closest('.ledger-edit-btn');
   if (editBtn) {
     e.stopPropagation();
@@ -14418,7 +14441,11 @@ async function _onLedgerListClick(e) {
     row.querySelector('.ledger-row-actions')?.removeAttribute('open');
     document.querySelectorAll('.ledger-inline-edit').forEach(d => d.style.display = 'none');
     document.querySelectorAll('.ledger-row').forEach(r => r.classList.remove('selected'));
-    if (!isOpen) { editDiv.style.display = 'block'; row.classList.add('selected'); }
+    if (!isOpen) {
+      editDiv.innerHTML=ledgerEditFields(Number(row.dataset.idx));
+      editDiv.style.display='block';
+      row.classList.add('selected');
+    }
     return;
   }
 
@@ -15575,6 +15602,8 @@ window.addEventListener('popstate', () => {
     history.pushState({ dawgLock: true }, '');
     return;
   }
+  const toolClose=document.querySelector('.tool-overlay [data-close]');
+  if(toolClose) {toolClose.click();history.pushState({dawgNav:true},'');return;}
   // Close the quick-add sheet first if it's open (its history entry was just consumed)
   const fastAdd = document.getElementById('fast-add-overlay');
   if (fastAdd) { (fastAdd._closeFromPop || (() => fastAdd.remove()))(); return; }
@@ -15709,8 +15738,8 @@ window.addEventListener('popstate', () => {
       mc.addEventListener('touchend', e => {
         // Never swipe tabs when the accounts overview or an account is showing
         if (showingAccountPicker) return;
-        // Never swipe tabs when the gesture started on a ledger row (has its own swipe-to-delete)
-        if (swipeTouchTarget?.closest('.ledger-row')) return;
+        // Respect row actions, the balance chart, and horizontal shortcut gestures.
+        if (swipeTouchTarget?.closest('.ledger-row,.overview-spark,.tool-overlay,#entry-recent')) return;
         // Never swipe tabs when the gesture started on a range slider
         if (swipeTouchTarget && (
           (swipeTouchTarget.tagName === 'INPUT' && swipeTouchTarget.type === 'range') ||
