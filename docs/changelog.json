@@ -1,5 +1,17 @@
 [
  {
+  "version": "5.84.0",
+  "date": "2026-12-25",
+  "changes": [
+   "Match my bank suggests possible matches when posting dates, merchant names or pending amounts differ. Review each change before saving it to Ledger.",
+   "Open Pending purchases in Ledger tools to confirm a final charge or tip. On phones, you can now edit transactions in a bottom sheet.",
+   "Check in on Weekly to review spending and next week’s bills. If you’re over budget, choose a recovery reminder without changing your limits.",
+   "Use Can I afford it? to compare buying today with waiting until payday, preview savings goal impacts and group purchases on a wishlist.",
+   "Tap the Home chart to explore 14-day and 30-day forecasts, compare spending estimates and find your lowest projected balance.",
+   "Open Data health in Insights to check backups, possible duplicates, unmatched transfers and recurring charges."
+  ]
+ },
+ {
   "version": "5.83.0",
   "date": "2026-12-22",
   "changes": [

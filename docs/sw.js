@@ -1,4 +1,4 @@
-const CACHE      = "slawminyaw-v5830";
+const CACHE      = "slawminyaw-v5840";
 const FONT_CACHE = "slawminyaw-fonts-v1";
 const CDN_CACHE  = "slawminyaw-cdn-v1";
 const ASSETS = [
@@ -8,6 +8,7 @@ const ASSETS = [
   "./app.js",
   "./everyday.js",
   "./finance.js",
+  "./review.js",
   "./meters.js",
   "./meter-assets/knights-frame.png",
   "./meter-assets/shell-frame.png",

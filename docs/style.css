@@ -10526,3 +10526,63 @@ body.theme-gengar .overview-entry-icon { color:var(--accent); }
 @media(max-width:450px) {
   .tool-nav.home-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Account reviews share the same sheet, rhythm and theme tokens as the simulator. */
+.review-actions, .wish-row, .week-review-links, .forecast-mode {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.week-review-links { margin:0 0 14px; flex-wrap:wrap; border-bottom:1px solid var(--border); }
+.review-actions .overview-link, .week-review-links .overview-link, .tool-content .overview-link {
+  min-height:44px; font-size:.83rem; line-height:1.35; white-space:normal;
+}
+.review-item { padding:14px; border-radius:14px; background:var(--surface); overflow-wrap:anywhere; }
+.review-item small, .forecast-mode, .review-form label { font-size:.8rem; color:var(--muted); font-weight:550; }
+.review-form { display:grid; min-width:0; gap:12px; margin-top:16px; }
+.review-form p { margin:0; }
+.review-form p:empty { display:none; }
+.tool-content :is(.review-form,.ledger-sheet,.review-actions,.forecast-mode,.timeline-settings) .form-input {
+  display:block; box-sizing:border-box; width:100%; min-width:0; height:46px; margin:5px 0 0;
+  padding:8px 10px; font-size:1rem; background:var(--surface); color:var(--text);
+}
+.review-form label, .wish-row .sub-row { min-width:0; }
+.review-actions .form-input, .wish-row .sub-row { flex:1; }
+.review-actions button { flex-shrink:0; }
+.wish-row .overview-link { min-width:44px; font-size:1.3rem; }
+.wish-row .sub-row input { flex-shrink:0; }
+.forecast-mode select.form-input { flex:1; max-width:65%; text-overflow:ellipsis; }
+.timeline-settings > select.form-input { margin-bottom:6px; }
+.chart-key span:nth-child(2) { color:var(--warn); }
+.tool-content .ledger-sheet .ie-btns, .review-form > .btn-primary {
+  position:sticky; bottom:0; padding-block:10px; z-index:1;
+}
+.ledger-sheet .ie-btns { background:var(--card); }
+.ledger-sheet .ie-save { background:var(--accent); color:var(--on-accent,#111); }
+.ledger-sheet .ie-cancel { background:var(--surface); color:var(--text); }
+.ledger-sheet .ie-btns button { font-weight:600; border:0; border-radius:12px; }
+.ledger-sheet .ie-status-label, .ledger-sheet .ie-exclude-label { display:block; margin:12px 0; }
+body.amounts-hidden :is(.review-form input[name="amount"],.guided-review .tool-row strong,.review-item .tool-row strong) { filter:blur(7px); }
+@media(min-width:370px) and (max-width:630px) {
+  .tool-nav[aria-label="Account reports"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@keyframes review-sheet-enter { from { transform:translateY(12px); opacity:.45; } }
+@keyframes wallet-enter { from { opacity:.45; transform:translateY(5px) scale(.994); } }
+@keyframes progress-reveal { from { transform:scaleX(.15); opacity:.5; } }
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.fx-reduced) .tool-panel { animation:review-sheet-enter .19s ease-out; }
+  body:not(.fx-reduced) #main-content:is(.anim-zoom-in,.anim-zoom-out) { animation:wallet-enter .21s ease-out both; }
+  body:not(.fx-reduced) .record-goal progress { transform-origin:left; animation:progress-reveal .42s ease-out; accent-color:var(--accent); }
+  body:not(.fx-reduced) .on-track progress { accent-color:var(--success); }
+  body.theme-gengar:not(.fx-reduced) .on-track progress { animation-timing-function:cubic-bezier(.25,1.4,.5,1); accent-color:var(--accent2); }
+  body.theme-knights:not(.fx-reduced) .on-track progress { animation-timing-function:steps(10); accent-color:var(--accent); }
+  body.theme-bears:not(.fx-reduced) .on-track progress { animation-duration:.26s; accent-color:var(--accent); }
+}
+
+.tool-overlay { grid-template-rows:minmax(0,1fr); }
+.tool-panel { max-height:min(92dvh,100%); }
+.tool-highlight.review-over { background:color-mix(in srgb,var(--danger) 9%,var(--card)); }
+.tool-highlight.review-over strong { color:var(--danger); }
+.tool-panel .record-goal.review-over progress { accent-color:var(--danger); }
+@media(max-width:420px) {
+  .forecast-mode { display:block; margin-block:12px; }
+  .forecast-mode select.form-input { max-width:100%; }
+}

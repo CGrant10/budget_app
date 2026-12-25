@@ -43,8 +43,8 @@ function statementRows(text, reverseSign = false) {
 
 // Consume exact matches once. Equal amounts alone are insufficient proof.
 function compareStatement(entries, transactions, start, end) {
-  const ledger = bankMatchRows(transactions,end).filter(r=>r.transaction.date>=start).map(({transaction:t,cents})=>
-    ({date:t.date,description:t.description||'',cents:t.type==='expense' ? -cents : cents}));
+  const ledger = bankMatchRows(transactions,end).filter(r=>r.transaction.date>=start).map(({transaction:t,cents,index})=>
+    ({index,date:t.date,description:t.description||'',cents:t.type==='expense' ? -cents : cents}));
   const key = r => JSON.stringify([r.cents,r.date,r.description.trim().toLowerCase()]);
   const buckets = new Map();
   for (const row of ledger) {
@@ -63,30 +63,35 @@ function compareStatement(entries, transactions, start, end) {
   const sum=rows=>rows.reduce((total,row)=>total+row.cents,0);
   const difference=sum(remaining)-sum(ledgerOnly);
   if(!Number.isSafeInteger(difference)) throw Error('The statement total is too large to compare accurately.');
-  return {exact:used.size, difference, ledgerOnly, bankOnly:remaining.filter(r=>!amounts.has(r.cents)),
+  return {exact:used.size, difference, ledgerOnly,remaining, bankOnly:remaining.filter(r=>!amounts.has(r.cents)),
     review:remaining.filter(r=>amounts.has(r.cents))};
 }
 
-function attachStatementReview(overlay, transactions, debt) {
+function attachStatementReview(overlay, transactions, debt, resume, finish) {
   const input = overlay.querySelector('#statement-file'), output = overlay.querySelector('#statement-result');
   const reverse = overlay.querySelector('#statement-reverse');
   const from = overlay.querySelector('#statement-from'), to = overlay.querySelector('#statement-to');
-  let csv = '';
+  let csv = '', carry=resume;
+  const guard=reviewGuard();
   function compare(reset) {
     if (!csv) return;
     try {
       const rows = statementRows(csv,reverse.checked);
+      rows.forEach((r,i)=>r.line=i);
       if (reset) { from.value=rows[0].date; to.value=rows.at(-1).date; }
       if (!from.value || !to.value || from.value>to.value) throw Error('Check your statement dates.');
       const report = compareStatement(rows, transactions, from.value,to.value);
       const list = (title,items) => !items.length ? '' : `<details class="tool-list" open><summary>${title} · ${items.length}</summary>
-        ${items.slice(0,100).map(r=>toolRow(`${r.date} · ${r.description || 'No description'}`,fmt(r.cents/100))).join('')}
+        ${items.slice(0,100).map(r=>toolRow(`${r.date} · ${r.description || 'No description'}`,(r.cents<0?'−':'+')+fmt(Math.abs(r.cents)/100))).join('')}
         ${items.length>100 ? '<p>Showing the first 100. Narrow the dates to see more.</p>' : ''}</details>`;
       const delta=report.difference*(debt?-1:1);
       output.innerHTML = `<div class="tool-highlight"><span>Posted activity<br>Bank − Ledger${debt?' · owed':''}</span>
         <strong class="comparison-value">${delta<0?'−':delta>0?'+':''}${fmt(Math.abs(delta)/100)}</strong></div>
         <p>${report.exact} exact matches by date, signed amount and description. This difference covers activity in the selected dates only. Check opening balances and pending purchases separately.</p>
-        ${list('Bank only',report.bankOnly)}${list('Bank · same amount, check details',report.review)}${list('Ledger · still to verify',report.ledgerOnly)}`;
+        <div class="guided-review"></div>`;
+      guideStatement(output.querySelector('.guided-review'),report,transactions,guard,finish,
+        {csv,from:from.value,to:to.value,reverse:reverse.checked,carry},list);
+      carry=null;
     } catch(e) { output.textContent=e.message; }
   }
   input.onchange = async () => {
@@ -102,6 +107,12 @@ function attachStatementReview(overlay, transactions, debt) {
     } catch { output.textContent='Could not read this file. Try a UTF-8 CSV.'; }
   };
   for (const el of [reverse,from,to]) el.onchange=()=>compare(false);
+  if(resume) {
+    csv=resume.csv;from.value=resume.from;to.value=resume.to;reverse.checked=resume.reverse;
+    input.closest('details').open=true;
+    compare(false);
+    requestAnimationFrame(()=>output.scrollIntoView({block:'nearest'}));
+  }
 }
 
 function bankInvestigation(transactions, checkpoint, asOf, result, basis, debt) {
@@ -134,6 +145,7 @@ function toolRow(label,value) {
 
 
 function openTool(title, content) {
+  document.querySelectorAll('.app-toast').forEach(t=>t.remove());
   const overlay=document.createElement('div');
   overlay.className='tool-overlay';
   overlay.innerHTML=`<section class="tool-panel" role="dialog" aria-labelledby="tool-title">
@@ -181,13 +193,19 @@ function showPurchasePreview(math) {
   const windowData=opening.valid ? {...data,startingBalance:opening.available,
     transactions:data.transactions.filter(t=>t.date>=math.monday)} : data;
   const preview=amount=>previewPurchase(amount,math,windowData,asOf,math.monday);
-  const before=preview(0), days=forecastDays(data,asOf,90);
+  const before=preview(0), scheduled=forecastDays(data,asOf,90), baseline=spendingBaseline(data.transactions,asOf);
+  let days=scheduled;
   const ceiling=Math.min(5000,Math.max(200,Math.ceil((before?.week.limit||0)*2/100)*100));
   const {root,close}=openTool('Can I afford it?',`<label for="trial-amount">Purchase today ($)</label>
     <input class="form-input" type="number" min="0.01" step="0.01" inputmode="decimal" id="trial-amount" placeholder="0.00">
     <input type="range" id="trial-slider" aria-label="Purchase amount in dollars" min="0" max="${ceiling}" step="1" value="0">
     <label class="projection-toggle"><input type="checkbox" id="trial-repeat"> Repeat monthly</label>
+    ${scenarioSelect(baseline)}
     <div id="trial-summary" aria-live="polite"></div>
+    <details class="tool-list" id="wish-panel"><summary>Wishlist · compare purchases</summary>
+      <div class="review-actions"><input aria-label="Purchase name" class="form-input" placeholder="Purchase name" maxlength="80">
+        <button type="button" class="overview-link" data-save-wish>Save amount</button></div>
+      <div class="wish-items"></div></details>
     <p>Preview only. Add Entry lets you review the purchase before saving.</p>
     <button class="btn-primary" id="trial-add" type="button" disabled>Continue to Add Entry</button>`);
   const input=root.querySelector('#trial-amount'), add=root.querySelector('#trial-add');
@@ -196,6 +214,7 @@ function showPurchasePreview(math) {
     const after=input.validity.valid && bankMatchCents(input.value)>0 ? preview(Number(input.value)) : null;
     add.disabled=!before || !after;
     const summary=root.querySelector('#trial-summary');
+    const detailsOpen=!!summary.querySelector('details[open]');
     if (!before) { summary.textContent='Review invalid Ledger amounts or dates before previewing.'; return; }
     const row=(name,fn)=>`<div><span>${name}</span><strong class="comparison-value">${fn(before)}</strong><strong class="comparison-value">${after ? fn(after) : '—'}</strong></div>`;
     summary.innerHTML=`<div class="trial-grid"><div><span></span><span>Now</span><span>After</span></div>
@@ -203,13 +222,22 @@ function showPurchasePreview(math) {
       ${row('This week',r=>r.week.over ? fmt(r.week.over)+' over' : fmt(r.week.left)+' left')}
       ${before.payday ? row('Until payday',r=>r.payday.gap ? fmt(r.payday.gap)+' short' : fmt(r.payday.allowance)) : ''}</div>
       ${!input.validity.valid ? '<p>Enter a positive amount with up to two decimal places.</p>' : ''}
-      ${after?trialStatus(Number(input.value),before,after,math,days,repeat.checked):''}
+      ${after?trialStatus(Number(input.value),before,after,math,days,repeat.checked)+purchaseDetails(days,Number(input.value),repeat.checked,math):''}
       ${!before.payday ? '<p>Set a future paycheck in Accounts for a payday estimate.</p>' : ''}`;
+    if(detailsOpen && summary.querySelector('details'))summary.querySelector('details').open=true;
   }
   input.oninput=()=>{
     slider.max=Math.max(ceiling,Math.ceil(Number(input.value)||0));slider.value=input.value||0;update();
   };
   slider.oninput=()=>{input.value=slider.value==='0'?'':slider.value;update();};
+  const mode=root.querySelector('.forecast-mode select');
+  const refreshWishlist=wishlistPanel(root,math,preview,input,repeat,()=>days);
+  mode.onchange=()=>{
+    days=scenarioDays(scheduled,baseline,mode.value);
+    root.querySelector('.baseline-hint').hidden=mode.value==='scheduled';
+    if(root.querySelector('#wish-panel').open)refreshWishlist();
+    update();
+  };
   repeat.onchange=update;
   update();
   add.onclick=()=>{

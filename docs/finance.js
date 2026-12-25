@@ -52,7 +52,7 @@ function trialStatus(amount,before,after,math,days,monthly) {
     `<div role="img" aria-label="${i?'After':'Now'} · ${fmt(r[key].spent)} of ${fmt(r[key].limit)}"><i style="width:${r[key].percent}%;background:var(--${r[key].over?'danger':'accent'})"></i></div>`).join('')}</div>`;
   return `<div class="trial-verdict" style="--signal:var(--${result.level})"><strong>${label}</strong><p>${message} ${wait}</p></div>
     ${bars('day','Daily use')}${bars('week','Weekly use')}
-    <p>${monthly?`${fmt(amount*12)} per year. Repeats on the first of each month. `:''}90-day estimate using scheduled activity only. Future everyday spending and changes to limits can affect it.</p>`;
+    <p>${monthly?`${fmt(amount*12)} per year. Repeats on the first of each month. `:''}90-day estimate using your selected spending assumption. Future everyday spending and changes to limits can affect it.</p>`;
 }
 
 function merchantKey(name) {
@@ -149,13 +149,13 @@ function financeAlerts(data,checkpoint,asOf) {
 }
 
 function openFinanceAlerts() {
-  const alerts=financeAlerts(financeData(),state.reconciliation,today());
+  const alerts=accountAlerts();
   const {root,close}=openTool('Alerts',`<p>${_escHtml(_currentAcct()?.name||'This account')} · on this device</p>
     ${alerts.map((note,i)=>`<button type="button" class="notice-item" data-notice="${i}"><strong>${_escHtml(note.title)}</strong>
       <span class="comparison-value">${_escHtml(note.body)}</span></button>`).join('')||'<p>No unusual spending or reminders right now.</p>'}
     <button class="overview-link" id="review-plans">Review subscriptions →</button>
     <details class="tool-list"><summary>How alerts work</summary><p>Large purchases are at least triple the typical category charge and at least $25 above it, using four or more purchases in the preceding 90 days. Spending trends flag increases of at least $20 and 25%. Bills look ahead two weeks. A bank reminder appears after 14 days without a full match.</p></details>`);
-  const actions={bank:showReconcileModal,subscriptions:subscriptionReport,calendar:note=>showMoneyMonth(note.month),
+  const actions={week:()=>weeklyReview(),recovery:()=>weeklyReview(true),bank:showReconcileModal,subscriptions:subscriptionReport,calendar:note=>showMoneyMonth(note.month),
     recap:()=>showMoneyMonth(localMonthKey(),true),ledger:note=>{
       ledgerDateFrom=ledgerDateTo=note.date;ledgerFilter=ledgerCatFilter='';
       ledgerStatusFilter=ledgerTypeFilter='all';ledgerAllAccounts=false;ledgerView='transactions';ledgerFiltersOpen=true;
@@ -225,7 +225,7 @@ function showMoneyRecords() {
   const milestone=[7,14,30,60,90,180,365].find(n=>n>within)||365;
   openTool('Personal records',`<p>Past 365 days · ${_escHtml(data.account?.name||'Current account')}</p>
     <div class="tool-highlight"><span>Longest streak within your daily limit</span><strong>${longest} days</strong></div>
-    <div class="record-goal"><strong>${within} of ${milestone} days within budget</strong>
+    <div class="record-goal on-track"><strong>${within} of ${milestone} days within budget</strong>
     <progress max="${milestone}" value="${within}"></progress></div>
     ${toolRow('Lowest spending week',bestWeek?`${fmt(bestWeek.total/100)} · ${bestWeek.date}`:'No full active week yet')}
     ${toolRow('Best monthly surplus',bestMonth?`${fmt(bestMonth.net/100)} · ${monthKeyLabel(bestMonth.month)}`:'No full month with a surplus yet')}
@@ -239,7 +239,7 @@ function historyEvents(rows,start,end) {
   for(const t of rows) {
     if(t.date<start || t.date>end || !bankMatchDate(t.date) || t._xfer || t._bankAdjustment || !(Number(t.amount)>0))continue;
     if(!events.has(t.date))events.set(t.date,[]);
-    events.get(t.date).push({label:t.description||t.category||'Entry',cents:(t.type==='income'?1:-1)*bankMatchCents(t.amount)});
+    events.get(t.date).push({label:t.description||t.category||'Entry',kind:t._billTxnId?'bill':t.type,cents:(t.type==='income'?1:-1)*bankMatchCents(t.amount)});
   }
   return events;
 }
@@ -268,14 +268,18 @@ function chartTouch(target,count,select,dragOnly=false) {
 }
 
 function exploreBalances(asOf,range) {
-  const data=financeData(), projection=asOf===today()?forecastDays(data,asOf,15).slice(1):[];
+  const data=financeData(), projection=asOf===today()?forecastDays(data,asOf,31):[];
+  const baseline=spendingBaseline(data.transactions,asOf);
   const {root,close}=openTool('Balance history',`<div class="range-buttons" role="group" aria-label="Chart range">
     ${[7,14,30,90].map(n=>`<button data-days="${n}">${n}D</button>`).join('')}</div>
     <div class="chart-caption" aria-live="polite"></div>
     <div class="finance-plot"></div><div class="finance-axis"></div>
     <input type="range" aria-label="Inspect date" class="history-cursor" min="0" step="1">
-    <div class="chart-key"><span>● Income</span><span>◆ Purchases ≥ $100</span></div>
-    ${projection.length?'<label class="projection-toggle"><input type="checkbox"> Project next 14 days</label>':''}
+    <div class="chart-key"><span>● Income</span><span>■ Bills</span><span>◆ Purchases ≥ $100</span></div>
+    ${projection.length?`<label class="projection-toggle"><input type="checkbox"> Include forecast</label>
+      <div class="timeline-settings" hidden>
+      <select class="form-input" aria-label="Forecast length"><option value="14">14 days</option><option value="30">30 days</option></select>
+      ${scenarioSelect(baseline)}<button type="button" class="overview-link comparison-value" id="timeline-low"></button></div>`:''}
     <div class="point-activity"></div><p class="chart-help"></p>
     <button class="overview-link" id="full-history">Open full history →</button>`);
   const plot=root.querySelector('.finance-plot'), cursor=root.querySelector('.history-cursor');
@@ -284,7 +288,16 @@ function exploreBalances(asOf,range) {
   function draw() {
     root.querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.days)===range)));
     const points=dashboardBalanceHistory(data.transactions,data.startingBalance,asOf,range);
-    if(toggle?.checked)points.push(...projection);
+    const settings=root.querySelector('.timeline-settings');
+    let lowest;
+    if(settings)settings.hidden=!toggle.checked;
+    if(toggle?.checked) {
+      const mode=settings.querySelector('.forecast-mode select').value;
+      settings.querySelector('.baseline-hint').hidden=mode==='scheduled';
+      const future=scenarioDays(projection,baseline,mode).slice(1,Number(settings.querySelector('select').value)+1);
+      lowest=range+future.reduce((best,d,i)=>d.balance<future[best].balance?i:best,0);
+      points.push(...future);
+    }
     const values=points.map(p=>p.balance), max=Math.max(...values), min=Math.min(...values);
     const x=i=>8+344*i/(points.length-1);
     const y=i=>max===min?72:10+124*(max-values[i])/(max-min);
@@ -294,9 +307,11 @@ function exploreBalances(asOf,range) {
       <polyline points="${line(0,range)}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
       ${toggle?.checked?`<polyline points="${line(range-1,points.length)}" fill="none" stroke="var(--text)" stroke-dasharray="4 4" stroke-width="2"/>`:''}
       ${points.map((p,i)=>{
-        const items=events.get(p.date)||[];
+        const items=p.items||events.get(p.date)||[];
         return (items.some(t=>t.cents>0)?`<circle cx="${x(i)}" cy="${y(i)-4}" r="4" fill="var(--success)"/>`:'')+
-          (items.some(t=>t.cents<=-10000)?`<path d="M${x(i)} ${y(i)}l4 4 -4 4 -4 -4Z" fill="var(--danger)"/>`:'');
+          (items.some(t=>t.kind==='bill')?`<rect x="${x(i)-3}" y="${y(i)-3}" width="6" height="6" fill="var(--warn)"/>`:'')+
+          (i===lowest?`<circle cx="${x(i)}" cy="${y(i)}" r="7" fill="none" stroke="var(--warn)" stroke-width="2"/>`:'')+
+          (items.some(t=>t.cents<=-10000 && !['bill','estimate'].includes(t.kind))?`<path d="M${x(i)} ${y(i)}l4 4 -4 4 -4 -4Z" fill="var(--danger)"/>`:'');
       }).join('')}
       <g class="chart-pin"><path d="M0 0V146" stroke="var(--muted)"/><circle r="5" stroke="var(--card)" stroke-width="2" fill="var(--accent)"/></g>
       </svg>`;
@@ -315,13 +330,19 @@ function exploreBalances(asOf,range) {
       const items=point.items||events.get(point.date)||[];
       root.querySelector('.point-activity').innerHTML=items.map(t=>toolRow(t.label,(t.cents<0?'−':'+')+fmt(Math.abs(t.cents)/100))).join('')||'<p>No purchases or deposits for this day.</p>';
     }
-    root.querySelector('.chart-help').textContent=toggle?.checked?'Dashed values estimate scheduled activity, including due bills and paychecks.':'Drag the line or move the slider to see daily balances. Transfers and adjustments affect the balance but are omitted from activity here.';
+    root.querySelector('.chart-help').textContent=toggle?.checked?'The dashed line uses scheduled activity and the selected spending estimate.':'Drag the line or move the slider to see daily balances. Transfers and adjustments affect the balance but are omitted from activity here.';
+    if(lowest!=null) {
+      const low=root.querySelector('#timeline-low');
+      low.textContent='Lowest forecast · '+financeLabel(points[lowest].date)+' · '+fmt(points[lowest].balance)+' →';
+      low.onclick=()=>select(lowest);
+    }
     cursor.oninput=()=>select(Number(cursor.value));
     chartTouch(plot,points.length,select);
     select(points.length-1);
   }
   root.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.days);draw();});
   if(toggle)toggle.onchange=draw;
+  root.querySelectorAll('.timeline-settings select').forEach(s=>s.onchange=draw);
   root.querySelector('#full-history').onclick=()=>{
     close();
     const history=document.getElementById('home-chart');
@@ -453,7 +474,7 @@ function attachFinanceTools() {
   if(counter) {
     const check=()=>{
       if(!counter.isConnected || currentTab!=='dashboard' || showingAccountPicker)return;
-      const count=financeAlerts(financeData(),state.reconciliation,today()).length;
+      const count=accountAlerts().length;
       counter.textContent=count||'';
     };
     if(window.requestIdleCallback)window.requestIdleCallback(check,{timeout:1500});
