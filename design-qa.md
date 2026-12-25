@@ -1,3 +1,15 @@
+# Jurassic III · Amber
+
+final result: passed
+
+**Reference and comparison.** The visual reference was the third generated dashboard in the final set in this conversation, the ivory Amber design. The supplied dinosaur screenshot was excluded. The approximately 900 × 1748 reference was compared visually at 400 × 777 CSS pixels with the rendered Home view at 1×. The reference was available in the conversation only, so there is no pixel diff. Screenshots from this run are in `/workspace/setup-audit/amber/`.
+
+**Rendered evidence.** `home.png` shows the matched viewport. `s320.png`, `s360.png`, `s390.png`, `s768.png` and `s1200.png` cover widths from 320 to 1200 CSS pixels. `settings.png`, `previous.png`, `pending.png`, `weekly.png` and `ledger.png` cover the other states. The isolated Chromium profile used five synthetic purchases in December 2026 and a $4,916.00 balance. The spending labels and fills reflect the fixture's actual plan and transactions.
+
+**Review.** The river sits below the live balance and above the interactive trend. The top edge of the scene stays clear of pending details. Shorter mobile spacing restored four visible activity rows at 390 × 844. The complete list remains scrollable on smaller screens. The river now aligns with the chart at tablet widths. The fossil replaces the default Home mascot, with personal photos and separate app skins retaining precedence. The teeth follow the rail width and blur with balance privacy.
+
+**Checks.** All 19 Node test suites passed. Chromium checks covered switching between dark Gold and light Amber, unchanged stored account data, privacy, prior month and return, history, pending and over-limit states, service worker assets and an offline reload. No uncaught page errors or horizontal Home overflow were observed. Physical phones, Safari and the production site were outside this local check.
+
 # Bank balance consistency and comparison — v5.80.1
 
 **Result: passed.** Confirmed calculation bugs were reproduced with synthetic records; no personal bank or app amounts were provided, so the cause of the user's specific discrepancy remains unconfirmed.

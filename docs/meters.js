@@ -15,6 +15,7 @@ const SpendingMeters = (() => {
     chrome:{name:'Silver ring',group:'Minimal',badge:true,path:ring},
     denim:{name:'Stitched rail',group:'Materials',path:rail},
     ember:{name:'Ember channel',group:'Materials',path:rail},
+    teeth:{name:'Amber teeth',group:'Materials',path:rail},
     brass:{name:'Etched brass',group:'Materials',path:rail},
     steel:{name:'Steel rail',group:'Materials',path:'M10 12 H134'},
     inlay:{name:'Emerald inlay',group:'Materials',path:rail},
@@ -39,7 +40,7 @@ const SpendingMeters = (() => {
   const themes = {
     dark:'classic',oled:'edge',vscode:'editor',powershell:'terminal',cmd:'command',kali:'circuit',mintlinux:'desktop',ubuntu:'orbital',
     light:'pebble',denim:'denim',ember:'ember',jurassicpark:'brass',darkslate:'steel',lux:'inlay',auto:'classic',custom:'classic',customlight:'pebble',
-    lightsky:'skyarc',lightrose:'satin',lightsand:'layered',lightsilver:'chrome',gengar:'ghost',charizard:'dragon',squirtle:'shell',
+    lightsky:'skyarc',lightrose:'satin',lightsand:'layered',amber:'teeth',lightsilver:'chrome',gengar:'ghost',charizard:'dragon',squirtle:'shell',
     bears:'field',dodgers:'diamond',knights:'shield',celtics:'court',
   };
   const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -82,7 +83,11 @@ const SpendingMeters = (() => {
     const guide = guides(design.key);
     const description = `${money.format(value.spent)} spent of ${money.format(value.allowed)} allowed${value.over > 0 ? ', '+money.format(value.over)+' over limit' : ''}${preview ? ', example values' : ''}`;
     const path = `d="${design.path}" pathLength="100"`;
-    return `<span class="spending-meter meter-${design.key}${badge ? ' meter-badge' : ' meter-rail'}${value.over > 0 ? ' meter-over' : ''}" data-meter-style="${design.key}" data-meter-period="${period === 'day' ? 'day' : 'week'}" data-meter-motion="${design.motion}" data-meter-active="${value.percent > 0}" data-meter-percent="${value.percent.toFixed(5)}" role="progressbar" aria-label="${escape(label || (period === 'day' ? 'Daily spending' : 'Weekly spending'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(value.percent)}" aria-valuetext="${escape(description)}">
+    const wrapper = `<span class="spending-meter meter-${design.key}${badge ? ' meter-badge' : ' meter-rail'}${value.over > 0 ? ' meter-over' : ''}" data-meter-style="${design.key}" data-meter-period="${period === 'day' ? 'day' : 'week'}" data-meter-motion="${design.motion}" data-meter-active="${value.percent > 0}" data-meter-percent="${value.percent.toFixed(5)}" role="progressbar" aria-label="${escape(label || (period === 'day' ? 'Daily spending' : 'Weekly spending'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(value.percent)}" aria-valuetext="${escape(description)}">`;
+    if (design.key === 'teeth') {
+      return `${wrapper}<span class="tooth-strip" aria-hidden="true" style="--spent:${value.percent.toFixed(5)}%"></span></span>`;
+    }
+    return `${wrapper}
       ${design.asset ? `<img class="meter-art" src="./meter-assets/${design.asset}" alt="" aria-hidden="true" width="100" height="100">` : ''}
       <svg class="meter-chart" viewBox="${view}" preserveAspectRatio="${badge ? 'xMidYMid meet' : 'none'}" aria-hidden="true" focusable="false">
         <defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${badge ? 100 : 144}" height="${badge ? 100 : 24}"><path ${path} fill="none" stroke="white" stroke-width="${width+2}" stroke-linecap="butt" stroke-dasharray="${value.percent.toFixed(5)} 100"/></mask></defs>

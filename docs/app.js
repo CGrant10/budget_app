@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.84.0';
+const VERSION = '5.85.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -293,6 +293,13 @@ const THEMES = {
     grad:'linear-gradient(135deg, #4a3010 0%, #a8843c 100%)',
     text:'#1d1d1f', muted:'#5b5b60', border:'#e3e3e6', light:true, font:'default',
     cats:{ Food:'#2ea870', Gas:'#a84040', Car:'#4858a0', Boat:'#308898', Tools:'#a8843c', Home:'#608038', Entertainment:'#804898', Health:'#308898', Other:'#606078' },
+  },
+  amber: {
+    label:'Jurassic III · Amber', shortLabel:'Amber', mascot:'./amber-fossil.webp',
+    bg:'#fbf7ed', surface:'#fffdf7', surface2:'#f0ecdf', card:'#fffdf7',
+    accent:'#984606', accent2:'#245529', action:'#17431e', success:'#28652c', warn:'#974700', danger:'#ad3228',
+    text:'#142e18', muted:'#4d5946', border:'#d6d7c5', light:true, font:'system',
+    cats:{ Food:'#396036', Gas:'#a35621', Car:'#475a6c', Boat:'#396b70', Tools:'#946113', Home:'#5d632f', Entertainment:'#795078', Health:'#22695d', Other:'#56594e' },
   },
   lightsilver: {
     label:'Silver', shortLabel:'Silver',
@@ -1625,7 +1632,7 @@ function activeSkin() { const k = loadSettings().skin; return SKINS[k] ? k : '';
 // Filled buttons used to hardcode their text colour: `color: var(--bg)` on an
 // accent fill, and a literal `white` on a danger fill. Both are only right for
 // some palettes. `--bg` is near-black on the 22 dark themes (fine) but near-WHITE
-// on the six light themes and the two light skins, so "Save", "Add Bill" and every
+// on the light themes and the two light skins, so "Save", "Add Bill" and every
 // other primary button rendered white-on-mint at 2.3:1. Literal white on --danger
 // fails on a dozen themes whose red is light (Gengar's is 2.8:1).
 //
@@ -2014,7 +2021,8 @@ function _saveSplashHint(t, theme, photo) {
       m:   t.mascot || '',                                  // theme mascot path, '' = Doberman
       tag: t.splashTagline || 'Money on a leash.',
       cls: t.pokemon ? 'theme-pokemon theme-' + theme
-         : t.team    ? 'theme-team theme-' + theme : '',
+         : t.team    ? 'theme-team theme-' + theme
+         : theme === 'amber' ? 'theme-amber' : '',
       px:  (t.pokemon && !photo) ? 'pixelated' : 'auto',
     }));
   } catch (e) { /* a stale or missing hint just means the old Doberman-first frame */ }
@@ -2288,6 +2296,7 @@ function applyTheme(theme) {
   root.style.setProperty('--gl-1', t.gl1 || 'rgba(255,48,48,.9)');
   root.style.setProperty('--gl-2', t.gl2 || 'rgba(0,216,255,.9)');
   document.body.classList.toggle('light', !!t.light);
+  document.body.classList.toggle('theme-amber', theme === 'amber');
   document.body.classList.toggle('theme-lux', theme === 'lux');  // luxury flourishes (gold micro-accents)
   // Terminal theme body classes — used for code-syntax styled titles in CSS
   document.body.classList.remove('theme-vscode', 'theme-powershell', 'theme-cmd', 'theme-kali', 'theme-mintlinux', 'theme-ubuntu');
@@ -11323,11 +11332,16 @@ function renderSettings() {
   const activeMode = isPokemon ? 'pokemon' : isTeam ? 'team' : isTerminal ? 'terminal' : isLight ? 'light' : 'dark';
 
   const DARK_ACCENTS  = ['dark','lux','oled','denim','ember','jurassicpark','darkslate','auto','custom'];
-  const LIGHT_ACCENTS = ['light','lightsky','lightrose','lightsand','lightsilver','customlight'];
+  const LIGHT_ACCENTS = ['light','lightsky','lightrose','lightsand','lightsilver','customlight','amber'];
 
   const accentChip = (key, active) => {
     const t = THEMES[key];
     if (!t) return '';
+    if (key === 'amber') {
+      return `<button type="button" class="theme-accent-chip${active ? ' active' : ''}" data-theme="amber" aria-pressed="${active}">
+        <img src="${t.mascot}" width="56" height="28" alt="">${t.label}
+      </button>`;
+    }
     const lbl = t.shortLabel || t.label;
     let dot;
     if (key === 'custom' || key === 'customlight') {
@@ -11385,7 +11399,7 @@ function renderSettings() {
           <span class="set-g-caret" aria-hidden="true">›</span>
         </button>
         <div class="set-g-body">
-        <div class="set-row" data-keys="theme dark light colour color accent gengar pokemon terminal team vscode powershell cmd kali ubuntu mint lux oled denim ember jurassic">
+        <div class="set-row" data-keys="theme dark light colour color accent gengar pokemon terminal team vscode powershell cmd kali ubuntu mint lux oled denim ember jurassic amber spinosaurus">
           <label class="form-label" style="margin-bottom:8px">Theme</label>
           <div class="theme-mode-row">
           <button class="theme-mode-btn${activeMode === 'dark'     ? ' active' : ''}" data-mode="dark">

@@ -9997,7 +9997,7 @@ body .halo-group:not(.halo-ready) > .halo-choice-active,
 .meter-preview .meter-rail { max-width: 220px; }
 .meter-page-paused .spending-meter .meter-idle { animation-play-state: paused !important; }
 .spending-meter[data-meter-motion="still"] .meter-idle, body.fx-reduced .spending-meter .meter-idle { animation: none !important; opacity: 0; }
-body.amounts-hidden .spending-meter .meter-chart { filter: blur(5px); }
+body.amounts-hidden .spending-meter :is(.meter-chart,.tooth-strip) { filter: blur(5px); }
 @media (prefers-reduced-motion: reduce) { .spending-meter .meter-idle { animation: none !important; opacity: 0; } }
 @media (max-width: 360px) {
   .overview-limit .meter-badge { width: 36px; height: 48px; flex-basis: 36px; }
@@ -10586,3 +10586,77 @@ body.amounts-hidden :is(.review-form input[name="amount"],.guided-review .tool-r
   .forecast-mode { display:block; margin-block:12px; }
   .forecast-mode select.form-input { max-width:100%; }
 }
+
+/* Amber — keep the river between the live balance and its interactive chart. */
+.theme-accent-chip[data-theme="amber"] {
+  grid-column: 1 / -1; flex-direction: row; justify-content: center;
+  color: var(--text); font-size: .85rem; font-weight: 600; gap: 10px;
+}
+body.theme-amber :is(.splash-dob-bark,.dawg-dob-bark) { display: none !important; }
+body.theme-amber :is(.splash-dob-idle,.dawg-dob-idle) { animation: none !important; opacity: 1 !important; }
+body.theme-amber:not(.mascot-photo) #app.daily-ui .dawg-nav-center-btn .dawg-nav-dob {
+  width: 52px !important; height: 26px !important; object-fit: contain;
+}
+.theme-amber:not(.skinned) .overview-heading {
+  padding-bottom: 4px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+}
+.theme-amber:not(.skinned,.mascot-photo) .overview-heading .overview-identity { flex-basis: 64px; }
+.theme-amber:not(.skinned,.mascot-photo) #home-records,
+.theme-amber:not(.skinned,.mascot-photo) .overview-heading .overview-mark { width: 64px; }
+.theme-amber:not(.skinned) .overview-summary .overview-balance {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  padding: 0; gap: 0;
+}
+.theme-amber:not(.skinned) .overview-balance::before {
+  content: ""; aspect-ratio: 1923 / 818; max-height: 280px;
+  background: url('./amber-river.webp') center / cover no-repeat;
+  mask-image: linear-gradient(transparent, black 8%, black 91%, transparent);
+  margin-top: 4px;
+}
+.theme-amber:not(.skinned) .overview-balance-main { order: -1; }
+.theme-amber:not(.skinned) .overview-balance-amount { font-size: min(2.1rem,8.6vw); }
+.theme-amber:not(.skinned) .overview-balance .overview-eyebrow { color: var(--text); font-size: .875rem; }
+.theme-amber:not(.skinned) .overview-spark { --accent: #16431b; }
+.theme-amber:not(.skinned) .overview-spark-plot { height: 36px; }
+.theme-amber:not(.skinned) .overview-entry-icon:not(.is-overdue) { background: #dce5ce; color: #214a24; }
+.theme-amber:not(.skinned) .overview-activity-actions .overview-add-face {
+  border: 1px solid var(--action); background: transparent; color: var(--action);
+}
+.theme-amber:not(.skinned) .overview-list > button { min-height: 46px; }
+@media (max-width: 34rem) {
+  .theme-amber:not(.skinned) .overview-page { --gutter: clamp(12px,4vw,18px); padding: 2px var(--gutter) 12px; }
+  .theme-amber:not(.skinned) .overview-heading { padding-bottom: 2px; margin-bottom: 8px; }
+  .theme-amber:not(.skinned) .overview-balance-amount { margin-top: 2px; }
+  .theme-amber:not(.skinned) .overview-balance::before {
+    margin: 0 calc(-1 * var(--gutter)); max-height: max(36vw,18svh);
+  }
+  .theme-amber:not(.skinned) .overview-spark { min-height: 46px; }
+  .theme-amber:not(.skinned) .overview-spark-plot { height: 28px; }
+  .theme-amber:not(.skinned) .overview-spark-dates { margin-top: 2px; }
+  .theme-amber:not(.skinned) .overview-spending { padding: 8px 0; }
+  .theme-amber:not(.skinned) .overview-limit-heading { gap: 2px; }
+  .theme-amber:not(.skinned) .overview-limit-totals { margin-top: 2px; row-gap: 1px; }
+  .theme-amber:not(.skinned) .overview-activity { padding-top: 0; }
+  .theme-amber:not(.skinned) .overview-section-heading { margin: 0; }
+  .theme-amber:not(.skinned) .overview-list > button { min-height: 44px; padding-block: 3px; }
+}
+
+/* Fit whole teeth to each rail, then clip continuously for partial progress. */
+.meter-teeth .tooth-strip { position: absolute; inset: 0; }
+.wk-stat-v > .meter-teeth { height: 14px; }
+.tooth-strip::before, .tooth-strip::after {
+  content: ""; position: absolute; inset: 0;
+  background: url('./meter-assets/amber-tooth.webp') left center / auto 100% round no-repeat;
+}
+.tooth-strip::before { opacity: .28; filter: grayscale(.65); }
+.tooth-strip::after { clip-path: inset(0 calc(100% - var(--spent)) 0 0); }
+.meter-over .tooth-strip::after {
+  background: var(--danger);
+  mask: url('./meter-assets/amber-tooth.webp') left center / auto 100% round no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.fx-reduced,.meter-page-paused) .meter-teeth.meter-visible[data-meter-motion="subtle"][data-meter-active="true"]:not(.meter-over) .tooth-strip::after {
+    animation: amber-light 6s ease-in-out infinite;
+  }
+}
+@keyframes amber-light { 50% { filter: brightness(1.15); } }
