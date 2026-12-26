@@ -40,7 +40,7 @@ const SpendingMeters = (() => {
   const themes = {
     dark:'classic',oled:'edge',vscode:'editor',powershell:'terminal',cmd:'command',kali:'circuit',mintlinux:'desktop',ubuntu:'orbital',
     light:'pebble',denim:'denim',ember:'ember',jurassicpark:'brass',darkslate:'steel',lux:'inlay',auto:'classic',custom:'classic',customlight:'pebble',
-    lightsky:'skyarc',lightrose:'satin',lightsand:'layered',amber:'teeth',lightsilver:'chrome',gengar:'ghost',charizard:'dragon',squirtle:'shell',
+    lightsky:'skyarc',lightrose:'satin',lightsand:'layered',amber:'teeth',lightsilver:'chrome',gengar:'ghost',bloodmoon:'ghost',charizard:'dragon',squirtle:'shell',
     bears:'field',dodgers:'diamond',knights:'shield',celtics:'court',
   };
   const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

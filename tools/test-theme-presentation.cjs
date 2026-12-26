@@ -43,4 +43,4 @@ const stored={fontPreference:'default',fontStyle:'default'};const before=JSON.st
 for(const theme of Object.keys(themes))context.resolveThemeFont(theme,stored);
 assert.equal(JSON.stringify(stored),before,'font resolution never rewrites preferences');
 assert.equal(context.themeFontPreference({fontPreference:'invalid',fontStyle:'terminal'}),'terminal');
-console.log('Theme presentation checks passed: all 29 palettes read across four surfaces, custom extremes, repeatable adjustments, action ink, theme fonts, legacy settings, explicit overrides, and read-only preference resolution.');
+console.log('Theme presentation checks passed: all 30 palettes read across four surfaces, custom extremes, repeatable adjustments, action ink, theme fonts, legacy settings, explicit overrides, and read-only preference resolution.');

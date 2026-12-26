@@ -10660,3 +10660,84 @@ body.theme-amber:not(.mascot-photo) #app.daily-ui .dawg-nav-center-btn .dawg-nav
   }
 }
 @keyframes amber-light { 50% { filter: brightness(1.15); } }
+
+/* Blood Moon */
+#theme-pokemon-section .theme-poke-chips { grid-template-columns: repeat(2,minmax(0,1fr)); }
+/* Frame the moon behind the existing Gengar sprite in the picker. */
+.theme-poke-chip[data-theme="bloodmoon"] .theme-poke-spr {
+  background: #48192a url('./bloodmoon.webp') 68% 13% / 320% auto no-repeat;
+}
+.theme-bloodmoon:not(.skinned) .overview-page {
+  --moon-inset: clamp(14px, 4.8vw, 20px);
+  padding-inline: var(--moon-inset);
+}
+.theme-bloodmoon:not(.skinned) .overview-summary .overview-balance {
+  container-type: inline-size;
+  background: transparent !important; border: none !important; box-shadow: none !important;
+  padding: 0; gap: 0;
+}
+.theme-bloodmoon:not(.skinned) .overview-balance-main {
+  display: flex; flex-direction: column; align-items: flex-start;
+  position: relative; isolation: isolate; text-align: left;
+  min-height: calc(55.57cqi + 1.12 * var(--moon-inset));
+  padding: 5cqi 0 30cqi; margin-inline: calc(-1 * var(--moon-inset));
+  padding-inline: var(--moon-inset); width: auto;
+}
+/* Only expose the graveyard portion of the approved 853 × 1844 design.
+   Clip around the example labels. The real amount and actions sit above it. */
+.theme-bloodmoon:not(.skinned) .overview-balance-main::before {
+  content: ""; position: absolute; inset: auto 0 0;
+  aspect-ratio: 853 / 474; z-index: -1; pointer-events: none;
+  background: url('./bloodmoon.webp') center 13.504% / 100% auto no-repeat;
+  clip-path: polygon(0 0,100% 0,100% 100%,0 100%,0 51%,29% 51%,29% 38%,46% 38%,46% 10%,0 10%);
+  mask-image: linear-gradient(transparent,#000 9%,#000 91%,transparent),
+    radial-gradient(ellipse 33% 27% at 18% 24%,transparent 100%,#000 121%),
+    radial-gradient(ellipse 25% 17% at 9% 41%,transparent 100%,#000 132%);
+  mask-composite: intersect;
+}
+@supports not (clip-path: polygon(0 0, 100% 0, 0 100%)) {
+  .theme-bloodmoon:not(.skinned) .overview-balance-main::before { content: none; }
+}
+.theme-bloodmoon:not(.skinned) .overview-balance-label { display: contents; }
+.theme-bloodmoon:not(.skinned) .overview-balance-main .overview-bank-details,
+.theme-bloodmoon:not(.skinned) .overview-balance-main > .overview-eyebrow {
+  max-width: 48%; line-height: 1.4; text-wrap: balance;
+}
+.theme-bloodmoon:not(.skinned) .overview-balance-action {
+  order: 1; font-size: .875rem; color: var(--accent2); margin-top: 9px;
+}
+.theme-bloodmoon:not(.skinned) .overview-balance-amount {
+  font-size: min(2.25rem,9cqi); max-width: 48%; margin-top: 4px;
+}
+.theme-bloodmoon:not(.skinned) .overview-balance .overview-eyebrow { font-size: .875rem; }
+.theme-bloodmoon:not(.skinned) .overview-balance-main > * { text-shadow: 0 1px 5px var(--bg); }
+.theme-bloodmoon:not(.skinned) .overview-spark-plot { height: 36px; }
+.theme-bloodmoon:not(.skinned) .overview-limit-heading:has(.meter-ghost) {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto 1fr;
+  gap: 3px; align-items: start;
+}
+.theme-bloodmoon:not(.skinned) .overview-limit-number-row:has(.meter-ghost) { display: contents; }
+.theme-bloodmoon:not(.skinned) .overview-limit .meter-ghost {
+  grid-area: 1 / 2 / span 2; width: clamp(30px,11cqi,46px); height: auto; aspect-ratio: 1;
+}
+.theme-bloodmoon:not(.skinned) .meter-ghost + .overview-limit-value {
+  grid-area: 2 / 1; font-variant-numeric: tabular-nums;
+}
+.theme-bloodmoon:not(.skinned) .meter-ghost + .overview-limit-value strong {
+  font-size: clamp(1rem,5.3cqi,1.36rem);
+}
+.theme-bloodmoon:not(.skinned) .meter-ghost[data-meter-period="day"]:not(.meter-over) { --meter-ink: var(--accent2); }
+
+@media (max-width: 52rem) {
+  .theme-bloodmoon:not(.skinned) .overview-page { padding-top: 2px; }
+  .theme-bloodmoon:not(.skinned) .overview-heading { margin-bottom: 0; }
+  .theme-bloodmoon:not(.skinned) .overview-spending { padding: 12px 0; }
+  .theme-bloodmoon:not(.skinned) .overview-limit-heading { gap: 0; }
+  .theme-bloodmoon:not(.skinned) .overview-limit-totals { margin-top: 2px; row-gap: 1px; }
+  .theme-bloodmoon:not(.skinned) .overview-list > button { min-height: 44px; padding-block: 3px; }
+  .theme-bloodmoon:not(.skinned) .overview-activity { padding-top: 0; }
+  .theme-bloodmoon:not(.skinned) .overview-section-heading { margin: 0; }
+}
+@media (min-width: 52rem) {
+  .theme-bloodmoon:not(.skinned) .overview-balance-main { min-height: 55.57cqi; margin: 0; padding-inline: 14px; }
+}

@@ -1,3 +1,13 @@
+# Blood Moon
+
+final result: passed
+
+**Reference.** The approved static Ghost Trio horror concept is the 853 × 1844 portrait in this conversation. The local render uses its graveyard artwork behind live budget information. The image generator could not separate the artwork, so CSS clips and masks the example UI from a WebP copy of the design. Recheck the mask if the source image changes. The app uses its regular month controls, spending calculations, and account labels, including the daily allowance.
+
+**Visual check.** Compared the reference at 390 × 844 with `/workspace/setup-audit/bloodmoon/home.png` using synthetic checking data. The original Gengar theme remains selectable alongside Blood Moon. Four activity rows fit at 390 × 844. After the tablet test revealed an overlap, the balance area reserves space for the illustration. At 320, 360, 390, 430, 768 and 1200 pixels the month header now clears the balance. The other screenshots in the same directory include `private.png`, `previous.png`, `pending.png`, `weekly.png`, `ledger.png`, `picker.png` and `offline.png`. Separate app skins still control their own layouts.
+
+**Verification.** All 19 Node suites passed. Chromium checks covered bank matching entry, history, amount privacy, switching themes without changing the stored checking data, pending purchases, over-limit meters, and an offline reload. No uncaught page errors were observed. Physical devices and Safari remain unverified. These checks ran locally before the v5.86.0 release.
+
 # Jurassic III · Amber
 
 final result: passed

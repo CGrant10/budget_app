@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '5.85.0';
+const VERSION = '5.86.0';
 const DEFAULT_CATEGORIES = ['Food','Gas','Car','Boat','Tools','Home','Entertainment','Health','Gambling','Other'];
 
 function getCategories() {
@@ -319,6 +319,14 @@ const THEMES = {
     gl1:'rgba(179,136,255,.95)', gl2:'rgba(236,90,210,.85)',
     grad:'linear-gradient(135deg, #2a2236 0%, #b388ff 100%)', font:'default',
     cats:{ Food:'#b388ff', Gas:'#ff6b6b', Car:'#7c8cff', Boat:'#5fd6c0', Tools:'#d9a520', Home:'#9a7cff', Entertainment:'#e07cd0', Health:'#5fb6e0', Other:'#9a8fb0' },
+  },
+  bloodmoon: {
+    label:'Blood Moon', shortLabel:'Blood Moon', pokemon:true, mascot:'./poke-gengar.gif',
+    tagline:'DEBT DIES<br>IN THE DARK.', splashTagline:'Ghost-type budgeting.',
+    bg:'#0d0b17', surface:'#181525', surface2:'#231c36', card:'#181525',
+    text:'#f8f6ff', muted:'#beb7d0', border:'#352e46', font:'system',
+    accent:'#c9a8ff', accent2:'#83eadc', success:'#83eadc', warn:'#ebc980', danger:'#ff889f',
+    cats:{ Food:'#83eadc', Gas:'#fa96b8', Car:'#a9b9ff', Boat:'#5fd6c0', Tools:'#d9a520', Home:'#a8b8ff', Entertainment:'#c9a8ff', Health:'#5fb6e0', Other:'#aba3c1' },
   },
   charizard: {
     label:'Charizard', shortLabel:'Charizard', pokemon:true, mascot:'./poke-charizard.gif',
@@ -681,8 +689,9 @@ function _txnFlavor(isExpense, isTransfer, isPaycheck) {
                income:['the current returns…','the well fills…','the tide brings plenty'],
                transfer:['the tide turns…','redirecting the current…','it flows elsewhere'] }
   };
-  if (t.pokemon && POKE[theme]) {
-    const p = POKE[theme][k];
+  const lines = POKE[theme === 'bloodmoon' ? 'gengar' : theme];
+  if (t.pokemon && lines) {
+    const p = lines[k];
     return { title:`${theme}:~$`, prompt:'&gt;', cmt:'//', ok:'',
       l1:p[0], l2:p[1], headline:p[2], calm:false, cmtMemo:true,
       sprite: t.mascot ? `<img class="txn-term-spr" src="${t.mascot}" alt="">` : '' };
@@ -2250,7 +2259,7 @@ function heroMascotHTML() {
 function _applyThemeFx(theme) {
   document.getElementById('poke-fx')?.remove();
   const t = THEMES[theme] || {};
-  if (!t.pokemon) return;
+  if (!t.pokemon || theme === 'bloodmoon') return;
   const fx = document.createElement('div');
   fx.id = 'poke-fx';
   fx.setAttribute('aria-hidden', 'true');
@@ -2304,7 +2313,7 @@ function applyTheme(theme) {
     document.body.classList.add('theme-' + theme);
   }
   // Pokémon themes — body.theme-pokemon gates off the Doberman/glitch identity (see CSS)
-  document.body.classList.remove('theme-pokemon','theme-team','theme-gengar','theme-charizard','theme-squirtle','theme-bears','theme-dodgers','theme-knights','theme-celtics');
+  document.body.classList.remove('theme-pokemon','theme-team','theme-gengar','theme-bloodmoon','theme-charizard','theme-squirtle','theme-bears','theme-dodgers','theme-knights','theme-celtics');
   if (t.pokemon) document.body.classList.add('theme-pokemon', 'theme-' + theme);
   if (t.team)    document.body.classList.add('theme-team', 'theme-' + theme);
   _applyThemeFx(theme);
@@ -11323,7 +11332,7 @@ function renderSettings() {
     </div>`).join('') : '<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No custom categories yet.</p>';
 
   const TERMINAL_KEYS = ['vscode','powershell','cmd','kali','mintlinux','ubuntu'];
-  const POKEMON_KEYS  = ['gengar','charizard','squirtle'];
+  const POKEMON_KEYS  = Object.keys(THEMES).filter(key => THEMES[key].pokemon);
   const TEAM_KEYS     = ['bears','dodgers','knights','celtics'];
   const isTerminal = TERMINAL_KEYS.includes(theme);
   const isPokemon  = POKEMON_KEYS.includes(theme);
@@ -11399,7 +11408,7 @@ function renderSettings() {
           <span class="set-g-caret" aria-hidden="true">›</span>
         </button>
         <div class="set-g-body">
-        <div class="set-row" data-keys="theme dark light colour color accent gengar pokemon terminal team vscode powershell cmd kali ubuntu mint lux oled denim ember jurassic amber spinosaurus">
+        <div class="set-row" data-keys="theme dark light colour color accent gengar blood moon gastly haunter pokemon terminal team vscode powershell cmd kali ubuntu mint lux oled denim ember jurassic amber spinosaurus">
           <label class="form-label" style="margin-bottom:8px">Theme</label>
           <div class="theme-mode-row">
           <button class="theme-mode-btn${activeMode === 'dark'     ? ' active' : ''}" data-mode="dark">
@@ -11446,7 +11455,7 @@ function renderSettings() {
         </div>
 
         <div id="theme-pokemon-section" style="${activeMode !== 'pokemon' ? 'display:none' : ''}">
-          <p class="code-hint" style="margin-bottom:8px">Pick your starter — swaps the mascot, palette, splash &amp; tagline, with an eerie ambient effect. (Gengar keeps the glitch.)</p>
+          <p class="code-hint" style="margin-bottom:8px">Choose a mascot and palette. Blood Moon adds a horror illustration to Home.</p>
           <div class="theme-poke-chips">
             ${POKEMON_KEYS.map(pokeChip).join('')}
           </div>
@@ -11759,7 +11768,7 @@ function attachSettings() {
       const cur  = loadSettings().theme || 'dark';
       // If already in this mode, do nothing
       const isTerminal = ['vscode','powershell','cmd','kali','mintlinux','ubuntu'].includes(cur);
-      const isPokemon  = ['gengar','charizard','squirtle'].includes(cur);
+      const isPokemon  = !!THEMES[cur]?.pokemon;
       const isTeam     = ['bears','dodgers','knights','celtics'].includes(cur);
       const curMode    = isPokemon ? 'pokemon' : isTeam ? 'team' : isTerminal ? 'terminal' : THEMES[cur]?.light ? 'light' : 'dark';
       if (mode === curMode) return;
@@ -15163,7 +15172,7 @@ function spawnDollarBurst(originEl) {
   const cx      = rect.left + rect.width  / 2;
   const cy      = rect.top  + rect.height / 2;
   const theme   = (loadSettings().theme) || 'dark';
-  const symbols = theme === 'gengar'
+  const symbols = theme === 'gengar' || theme === 'bloodmoon'
     ? ['👻','🔮','👻','⚡','🔮','👻','✨']
     : theme === 'jurassicpark'
     ? ['🦖','🌿','🦖','🦕','🌿','🦖','🦕']

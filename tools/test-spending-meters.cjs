@@ -8,10 +8,11 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'../docs/meters.js'),'utf8')
 const meters = vm.runInContext('SpendingMeters',context);
 const themeBlock = source.slice(source.indexOf('const THEMES = {'),source.indexOf('\nlet CAT_COLORS'));
 const keys = [...themeBlock.matchAll(/^  ([a-z][a-z0-9]*):/gm)].map(m=>m[1]);
-assert.equal(keys.length,29);assert.deepEqual(Object.keys(meters.themes).sort(),keys.sort());
+assert.equal(keys.length,30);assert.deepEqual(Object.keys(meters.themes).sort(),keys.sort());
 for(const theme of keys){const settings={theme};const before=JSON.stringify(settings);for(const period of ['day','week']){const d=meters.resolve(period,settings,true);assert(meters.presets[d.key],theme);const html=meters.render({period,spent:80,allowed:150},settings);assert(html.includes('aria-valuenow="53"'));assert(html.includes('$80.00 spent of $150.00 allowed'));assert(!/NaN|Infinity|undefined/.test(html));}assert.equal(JSON.stringify(settings),before);}
 assert.equal(meters.resolve('day',{theme:'gengar'}).key,'ghost');assert.equal(meters.resolve('week',{theme:'bears'}).key,'field');assert.equal(meters.resolve('week',{theme:'knights'}).key,'shield');assert.equal(meters.resolve('day',{theme:'auto'},false).key,'pebble');assert.equal(meters.resolve('day',{theme:'auto'},true).key,'classic');
 for (const period of ['day','week']) {
+  assert.equal(meters.resolve(period,{theme:'bloodmoon'}).key,'ghost');
   const teeth = meters.render({period,spent:12.5,allowed:40},{theme:'amber'});
   assert(teeth.includes('data-meter-style="teeth"'));
   assert(teeth.includes('--spent:31.25000%'));
@@ -19,7 +20,7 @@ for (const period of ['day','week']) {
 }
 assert.equal(meters.resolve('week',{theme:'amber',weeklyMeterStyle:'pebble'}).key,'pebble');
 const worker = fs.readFileSync(path.join(__dirname,'../docs/sw.js'),'utf8');
-for (const file of ['amber-fossil.webp','amber-river.webp','meter-assets/amber-tooth.webp']) {
+for (const file of ['bloodmoon.webp','amber-fossil.webp','amber-river.webp','meter-assets/amber-tooth.webp']) {
   assert(fs.existsSync(path.join(__dirname,'../docs',file)),file);
   assert(worker.includes(`"./${file}"`),file);
 }
@@ -31,4 +32,4 @@ const html=meters.render({period:'day',spent:80,allowed:50,label:'" <img src=x o
 const empty=meters.render({spent:0,allowed:0},{theme:'gengar'});assert(!empty.includes('class="meter-fill"'));assert(!empty.includes('class="meter-idle"'));
 for(const p of Object.values(meters.presets))if(p.asset)assert(fs.existsSync(path.join(__dirname,'../docs/meter-assets',p.asset)),p.asset);
 assert(!fs.readFileSync(path.join(__dirname,'../docs/meters.js'),'utf8').includes('state.transactions'),'presentation does not touch financial state');
-console.log('Spending-meter checks passed: all 29 theme mappings, independent overrides, Auto light/dark, invalid/prototype-safe preferences, exact displayed cents, zero and over-limit progress, accessible full-value descriptions, escaped labels and asset availability.');
+console.log('Spending-meter checks passed: all 30 theme mappings, independent overrides, Auto light/dark, invalid/prototype-safe preferences, exact displayed cents, zero and over-limit progress, accessible full-value descriptions, escaped labels and asset availability.');

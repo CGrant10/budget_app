@@ -1,5 +1,13 @@
 [
  {
+  "version": "5.86.0",
+  "date": "2026-12-26",
+  "changes": [
+   "Choose Blood Moon in Settings → Look → Pokémon for a dark dashboard featuring Gastly, Haunter and Gengar. The original Gengar theme remains available.",
+   "Blood Moon uses teal and violet spending rings by default. Your custom meter choices still apply."
+  ]
+ },
+ {
   "version": "5.85.0",
   "date": "2026-12-25",
   "changes": [
